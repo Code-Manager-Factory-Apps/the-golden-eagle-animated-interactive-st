@@ -1,0 +1,1727 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0e0c0a">
+<title>The Golden Eagle — Animated Interactive Story</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e0c0a'/%3E%3Cpath d='M32 10 L46 28 L38 28 L42 52 L32 42 L22 52 L26 28 L18 28 Z' fill='%23c99a3b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #c99a3b;
+    --gold-bright: #ecc56d;
+    --crimson: #8f221b;
+    --crimson-bright: #c4362c;
+    --surface: #0e0c0a;
+    --text: #f3ead8;
+    --muted: #b8aa93;
+    --border-gold: rgba(201, 154, 59, 0.35);
+    --font-display: 'Cinzel', Georgia, serif;
+    --font-serif: 'Cormorant Garamond', Georgia, serif;
+    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #060504;
+    color: var(--text);
+    font-family: var(--font-sans);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .app-frame {
+    position: relative;
+    width: 100%;
+    max-width: 460px;
+    height: 100dvh;
+    max-height: 920px;
+    background: var(--surface);
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    box-shadow: 0 0 80px rgba(0, 0, 0, 0.95);
+    border-left: 1px solid rgba(201, 154, 59, 0.16);
+    border-right: 1px solid rgba(201, 154, 59, 0.16);
+  }
+
+  @media (max-width: 480px) {
+    .app-frame {
+      max-width: 100%;
+      max-height: 100dvh;
+      border: none;
+    }
+  }
+
+  /* Fullscreen animated stage canvas */
+  #stage-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 1;
+  }
+
+  /* Cinematic vignette & subtle film grain + letterbox bars */
+  .film-vignette {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at center, transparent 48%, rgba(6, 5, 4, 0.72) 100%),
+      linear-gradient(to bottom, rgba(8, 6, 5, 0.82) 0%, transparent 20%, transparent 56%, rgba(8, 6, 5, 0.94) 86%, rgba(6, 5, 4, 0.98) 100%);
+  }
+
+  .flash-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 15;
+    pointer-events: none;
+    background: radial-gradient(circle at center, rgba(255, 220, 160, 0.55), rgba(180, 40, 20, 0.3));
+    opacity: 0;
+    transition: opacity 0.18s ease-out;
+  }
+  .flash-overlay.active { opacity: 1; }
+
+  .fade-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 16;
+    pointer-events: none;
+    background: #060504;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+  }
+  .fade-overlay.active { opacity: 1; }
+
+  /* Top HUD */
+  .hud-top {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    padding: max(10px, env(safe-area-inset-top)) 12px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .hud-top.hidden { display: none; }
+
+  .hud-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .chapter-pill {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .chapter-kicker {
+    font-family: var(--font-display);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .chapter-name {
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+  }
+
+  .hud-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 9px;
+    border-radius: 6px;
+    border: 1px solid var(--border-gold);
+    background: rgba(14, 12, 10, 0.72);
+    backdrop-filter: blur(6px);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .icon-btn:active { transform: scale(0.96); }
+
+  .stats-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    background: rgba(12, 10, 8, 0.74);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(201, 154, 59, 0.24);
+    border-radius: 8px;
+    padding: 5px 6px;
+    pointer-events: auto;
+  }
+
+  .stat-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.1;
+  }
+  .stat-lbl {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .stat-val {
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--gold-bright);
+    transition: transform 0.25s ease, color 0.25s ease;
+  }
+  .stat-val.bump {
+    transform: scale(1.22);
+    color: #fff3d1;
+  }
+
+  /* Bottom interactive layer */
+  .stage-bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    padding: 12px 14px max(16px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Tap-to-advance invisible area over middle of stage */
+  .tap-advance-zone {
+    position: absolute;
+    top: 84px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 8;
+    cursor: pointer;
+  }
+  .tap-advance-zone.hidden { display: none; }
+
+  /* Subtitle Box */
+  .subtitle-card {
+    background: linear-gradient(180deg, rgba(14, 11, 9, 0.78) 0%, rgba(10, 8, 6, 0.92) 100%);
+    border: 1px solid rgba(201, 154, 59, 0.28);
+    border-radius: 10px;
+    padding: 14px 16px 12px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.75);
+    pointer-events: none;
+  }
+
+  .subtitle-text {
+    font-family: var(--font-serif);
+    font-size: 19px;
+    line-height: 1.38;
+    font-weight: 600;
+    color: #f8f1e3;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+    margin: 0;
+  }
+
+  .subtitle-footer {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--gold);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .beat-dots {
+    display: flex;
+    gap: 5px;
+  }
+  .beat-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(201, 154, 59, 0.28);
+  }
+  .beat-dot.active {
+    background: var(--gold-bright);
+    box-shadow: 0 0 6px var(--gold);
+  }
+
+  /* Choices list */
+  .choices-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .choice-btn {
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 14px;
+    text-align: left;
+    border-radius: 8px;
+    border: 1px solid rgba(201, 154, 59, 0.45);
+    background: linear-gradient(135deg, rgba(28, 22, 17, 0.94), rgba(16, 13, 10, 0.96));
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.35;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
+    transition: border-color 0.15s ease, transform 0.1s ease, background 0.15s ease;
+  }
+  .choice-btn:active:not(:disabled) {
+    transform: scale(0.985);
+    border-color: var(--gold-bright);
+    background: linear-gradient(135deg, rgba(58, 36, 22, 0.95), rgba(24, 17, 13, 0.98));
+  }
+  .choice-btn:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+    border-color: rgba(180, 160, 130, 0.22);
+    background: rgba(16, 14, 12, 0.82);
+  }
+
+  .choice-req {
+    display: inline-block;
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--gold-bright);
+    margin-right: 6px;
+  }
+  .choice-btn:disabled .choice-req {
+    color: #e07a6c;
+  }
+  .choice-hint {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Outcome Panel */
+  .outcome-panel {
+    background: linear-gradient(180deg, rgba(20, 16, 12, 0.94) 0%, rgba(11, 9, 7, 0.98) 100%);
+    border: 1px solid var(--gold);
+    border-radius: 10px;
+    padding: 14px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 10px 36px rgba(0, 0, 0, 0.88);
+  }
+
+  .outcome-deltas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .delta-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    letter-spacing: 0.03em;
+  }
+  .delta-pill.pos {
+    background: rgba(46, 125, 72, 0.28);
+    border: 1px solid rgba(98, 199, 130, 0.55);
+    color: #a9f0be;
+  }
+  .delta-pill.neg {
+    background: rgba(155, 38, 32, 0.32);
+    border: 1px solid rgba(226, 98, 88, 0.55);
+    color: #ffb0a8;
+  }
+
+  .outcome-text {
+    font-family: var(--font-serif);
+    font-size: 18px;
+    line-height: 1.38;
+    color: #f6efe0;
+    margin: 0;
+  }
+
+  .primary-btn {
+    width: 100%;
+    min-height: 48px;
+    border-radius: 8px;
+    border: 1px solid var(--gold-bright);
+    background: linear-gradient(180deg, #9f271e 0%, #6f1712 100%);
+    color: #fff6e5;
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 4px 18px rgba(143, 34, 27, 0.45);
+  }
+  .primary-btn:active { transform: scale(0.985); }
+
+  .secondary-btn {
+    width: 100%;
+    min-height: 46px;
+    border-radius: 8px;
+    border: 1px solid var(--border-gold);
+    background: rgba(18, 15, 12, 0.86);
+    color: var(--gold-bright);
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  /* Title & Ending overlays */
+  .screen-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: max(22px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+    pointer-events: auto;
+  }
+  .screen-overlay.hidden { display: none; }
+
+  .title-top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .legion-badge {
+    font-family: var(--font-display);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--gold);
+    padding: 5px 10px;
+    border: 1px solid rgba(201, 154, 59, 0.35);
+    border-radius: 999px;
+    background: rgba(12, 10, 8, 0.65);
+  }
+
+  .title-hero-copy {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+  }
+  .title-heading {
+    font-family: var(--font-display);
+    font-size: 32px;
+    line-height: 1.08;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: #f9eed8;
+    text-shadow: 0 3px 16px rgba(0,0,0,0.95);
+    margin: 0;
+  }
+  .title-sub {
+    font-family: var(--font-serif);
+    font-size: 18px;
+    line-height: 1.35;
+    color: #dfd0b5;
+    margin: 0;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.95);
+  }
+  .how-to-play {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0;
+  }
+  .title-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  /* Ending card */
+  .ending-card {
+    margin-top: auto;
+    background: linear-gradient(180deg, rgba(16, 13, 10, 0.88) 0%, rgba(10, 8, 6, 0.96) 100%);
+    border: 1px solid var(--gold);
+    border-radius: 12px;
+    padding: 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 82dvh;
+    overflow-y: auto;
+  }
+  .ending-kicker {
+    font-family: var(--font-display);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .ending-title {
+    font-family: var(--font-display);
+    font-size: 22px;
+    line-height: 1.2;
+    color: #fff3da;
+    margin: 0;
+  }
+  .ending-prose {
+    font-family: var(--font-serif);
+    font-size: 17px;
+    line-height: 1.42;
+    color: #ece0c8;
+    margin: 0;
+  }
+  .ending-tally {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    padding: 8px 6px;
+    border-radius: 8px;
+    background: rgba(201, 154, 59, 0.08);
+    border: 1px solid rgba(201, 154, 59, 0.25);
+  }
+
+  /* Pause / Menu Modal */
+  .menu-modal {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    background: rgba(7, 6, 5, 0.86);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .menu-modal.hidden { display: none; }
+  .menu-box {
+    width: 100%;
+    max-width: 340px;
+    background: #15110d;
+    border: 1px solid var(--gold);
+    border-radius: 12px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: center;
+  }
+  .menu-box h3 {
+    font-family: var(--font-display);
+    margin: 0 0 4px;
+    color: var(--gold-bright);
+  }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app-frame" id="app-frame">
+  <canvas id="stage-canvas"></canvas>
+  <div class="film-vignette"></div>
+  <div class="flash-overlay" id="flash-overlay"></div>
+  <div class="fade-overlay" id="fade-overlay"></div>
+
+  <!-- Top HUD -->
+  <header class="hud-top hidden" id="hud-top">
+    <div class="hud-row">
+      <div class="chapter-pill">
+        <span class="chapter-kicker" id="hud-kicker">Chapter 1 of 18 · Recruit</span>
+        <span class="chapter-name" id="hud-title">The Oath of Bronze</span>
+      </div>
+      <div class="hud-actions">
+        <button class="icon-btn" id="btn-mute" type="button" aria-label="Toggle sound">Muted</button>
+        <button class="icon-btn" id="btn-menu" type="button" aria-label="Open menu">Menu</button>
+      </div>
+    </div>
+    <div class="stats-strip" id="stats-strip" aria-label="Character stats">
+      <div class="stat-cell"><span class="stat-lbl">Glory</span><span class="stat-val" data-stat="Glory">20</span></div>
+      <div class="stat-cell"><span class="stat-lbl">Disc</span><span class="stat-val" data-stat="Discipline">30</span></div>
+      <div class="stat-cell"><span class="stat-lbl">Purse</span><span class="stat-val" data-stat="Purse">15</span></div>
+      <div class="stat-cell"><span class="stat-lbl">Favour</span><span class="stat-val" data-stat="Favour">20</span></div>
+      <div class="stat-cell"><span class="stat-lbl">Cmd</span><span class="stat-val" data-stat="Command">10</span></div>
+    </div>
+  </header>
+
+  <!-- Tap to advance zone -->
+  <div class="tap-advance-zone hidden" id="tap-advance-zone" role="button" tabindex="0" aria-label="Advance narration"></div>
+
+  <!-- Bottom Subtitle / Choice / Outcome Layer -->
+  <section class="stage-bottom hidden" id="stage-bottom">
+    <div class="subtitle-card hidden" id="subtitle-card">
+      <p class="subtitle-text" id="subtitle-text"></p>
+      <div class="subtitle-footer">
+        <div class="beat-dots" id="beat-dots"></div>
+        <span>Tap to continue ›</span>
+      </div>
+    </div>
+
+    <div class="choices-list hidden" id="choices-list"></div>
+
+    <div class="outcome-panel hidden" id="outcome-panel">
+      <div class="outcome-deltas" id="outcome-deltas"></div>
+      <p class="outcome-text" id="outcome-text"></p>
+      <button class="primary-btn" id="btn-continue-outcome" type="button">Continue</button>
+    </div>
+  </section>
+
+  <!-- Title Screen -->
+  <section class="screen-overlay" id="title-screen">
+    <div class="title-top-bar">
+      <span class="legion-badge">Legio XIII Vindex</span>
+      <button class="icon-btn" id="btn-title-mute" type="button">Muted</button>
+    </div>
+    <div class="title-hero-copy">
+      <h1 class="title-heading">The Golden Eagle</h1>
+      <p class="title-sub">Rise from shivering recruit to Primus Pilus on the frozen Ister frontier. Eighteen chapters of river ambushes, mutinies, sieges, and Palatine intrigue.</p>
+      <p class="how-to-play">Tap the scene to advance subtitles, choose your path, and carry the Eagle.</p>
+      <div class="title-actions">
+        <button class="primary-btn" id="btn-begin" type="button">Begin</button>
+        <button class="secondary-btn hidden" id="btn-continue-save" type="button">Continue</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ending Screen -->
+  <section class="screen-overlay hidden" id="ending-screen">
+    <div class="title-top-bar">
+      <span class="legion-badge" id="ending-rank-badge">Primus Pilus</span>
+      <button class="icon-btn" id="btn-ending-mute" type="button">Muted</button>
+    </div>
+    <div class="ending-card">
+      <span class="ending-kicker">Final Reckoning · Legio XIII Vindex</span>
+      <h2 class="ending-title" id="ending-title">The Final Standard</h2>
+      <p class="ending-prose" id="ending-prose"></p>
+      <div class="ending-tally" id="ending-tally"></div>
+      <button class="primary-btn" id="btn-play-again" type="button">Play Again</button>
+    </div>
+  </section>
+
+  <!-- Menu Modal -->
+  <div class="menu-modal hidden" id="menu-modal">
+    <div class="menu-box">
+      <h3>Campaign Menu</h3>
+      <button class="primary-btn" id="btn-resume" type="button">Resume Story</button>
+      <button class="secondary-btn" id="btn-restart" type="button">New Game</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const STORY_DATA = {"id":"eagle","title":"The Golden Eagle","subtitle":"Legio XIII Vindex · The Ister Frontier","stats":["Glory","Discipline","Purse","Favour","Command"],"initial":{"Glory":20,"Discipline":30,"Purse":15,"Favour":20,"Command":10},"chapters":[{"index":0,"title":"The Oath of Bronze","beats":["() =>\n        `Rain needles the timber palisade of Viminacium as sixty raw recruits stand ankle-deep in churned mud.  Before the turf tribunal, Tribune Quintus Petronius Gallus holds up the bronze-shod standard of the Thirteenth Vindex, its gilded eagle slick with wet mist.","You have left a debt-ridden farm in Umbria and three seasons of hunger behind you, yet the iron-shod boots on your feet already chafe to the bone. \\n\\n\"Speak the sacramentum,\" Gallus calls, his cloak pinned with silver and his eyes bored.","Beside you, a lanky recruit named Decimus trembles so hard his wooden practice shield knocks against his greaves.  Gallus steps down the line, tapping his ivory swagger-stick against chests, looking for someone to make an example of before dusk."],"choices":[{"label":"Step forward and roar the oath with steady eyes","hint":"Boldness draws notice from both officers and men.","requires":null,"delta":{"Glory":4,"Favour":3,"Command":2},"flags":["bold_oath"],"outcome":"Your voice carries across the muddy parade ground before the cold rain can swallow it, ringing off the timber barracks behind the standards. Tribune Gallus pauses, his ivory stick hovering an inch from your collarbone, and gives a thin, approving nod. Behind you, two older legionaries trade a look of grudging respect while Decimus steadies his breathing at your shoulder, grateful that the officer’s glare has passed him by."},{"label":"Steady Decimus with your elbow and recite the oath cleanly","hint":"Keep your file-mate upright and earn quiet trust in the ranks.","requires":null,"delta":{"Discipline":5,"Command":2},"flags":["steadied_decimus"],"outcome":"You press your forearm firmly against Decimus’s ribs until his shivering stops, then speak every syllable of the sacred vow in crisp, measured Latin without breaking rank. Gallus paces past without striking either of you, his stick tapping the next man’s shield instead. That night by the smoky brazier, Decimus presses half his salted pork into your mess tin and swears he owes you his hide."},{"label":"Pocket the loose silver denarius dropped near the tribunal step","hint":"A soldier who watches the mud eats better than a hero.","requires":null,"delta":{"Purse":6,"Favour":-3,"Discipline":-2},"flags":["insulted_gallus"],"outcome":"Your hobnailed boot covers the glinting coin before anyone else in the front rank spots it, and your fingers snatch it up smoothly as you kneel for the oath. Yet Tribune Gallus catches the flick of your wrist from the corner of his eye. His lip curls in quiet, cold contempt; he says nothing before the standards, but he remembers the face of a recruit with quick hands."}],"scene":{"env":"parade_rain","chars":["protagonist","gallus"],"weather":"rain","eagle":true,"torch":false,"combat":false}},{"index":1,"title":"The Wet Trench","beats":["() =>\n        `Three weeks into winter drill, the camp smells of wet wool, woodsmoke, and sour posca wine.  Centurion Sextus Aelius Rufus sets your tent-group to widening the outer ditch along the north rampart while sleet turns the clay into grey tallow.","Your shoulders burn from swinging the dolabra pickaxe, and rumors drift from the sutlers’ carts that the Kostobokoi tribes across the frozen Ister have begun burning border watchtowers. \\n\\nNear sundown, Quartermaster Cnaeus Tremellius’s clerk arrives with the evening bread-loaves—half of them green-rimmed and short-weight.","The men lean on their spades, muttering darkly as cold rain drips from their iron helmets."],"choices":[{"label":"Lead the tent-group in finishing the ditch before touching rations","hint":"Iron discipline sets the standard for the century.","requires":null,"delta":{"Discipline":5,"Command":3,"Glory":2},"flags":[],"outcome":"You drive your pick into the heavy clay and bark the work cadence until the others fall in beside you without another complaint. By lantern-light, your section of the ditch is cut clean, drained, and revetted with fresh turf. Centurion Rufus inspects the wall in silence, measures the depth with his vine-staff, and then tosses an extra skin of sour wine to your fire-pit."},{"label":"Slip the clerk four bronze coins for two fresh loaves from the officers’ crate","hint":"Spend coin to keep your tent-mates fed and loyal.","requires":{"stat":"Purse","min":4},"delta":{"Purse":-4,"Discipline":4,"Favour":-1},"flags":["bribed_clerk"],"outcome":"The clerk palms your coins without blinking, checks that no centurion is watching, and slides two warm wheat loaves beneath his oiled cloak. Back in the leather tent, eight freezing men tear the bread apart in grateful silence, watching you with new calculation. You have learned early in your service that coin spent on bellies buys a loyalty that speeches never reach."},{"label":"Call out the short-weight bread in front of the whole century","hint":"Stand up for the men, even if the supply officers resent it.","requires":null,"delta":{"Glory":3,"Discipline":3,"Favour":-4},"flags":["challenged_rations"],"outcome":"Your shout brings Centurion Rufus and half the third century crowding to the rampart before the clerk can pack his scales. The clerk stammers and fetches full-weight loaves from the covered wagon, though his eyes narrow as he scratches your tent-number onto his wax tablet. The men cheer you around the braziers, while the quartermaster’s tent quietly marks your name."}],"scene":{"env":"winter_trench","chars":["protagonist","decimus"],"weather":"rain","eagle":false,"torch":true,"combat":false}},{"index":2,"title":"The First Watch","beats":["() =>\n        `Spring thaw swells the Ister into a brown, rushing torrent choked with driftwood.  Your century is posted to the timber watchtower guarding the willow-choked ford three miles upriver from Viminacium.","Midnight fog hangs waist-deep over the gravel bars, hiding the far bank where Kostobokoi horsemen have been spotted watering their mounts. \\n\\nJust before the third watch-horn, you hear the muffled thud of oars bumping against the reeds below the tower.","Through a gap in the mist, a flat-bottomed skiff glides toward the Roman shore—no lantern, no challenge-word, and two heavy amphorae lashed amidships."],"choices":[{"label":"Sound the bronze horn and loose a volley of javelins into the reeds","hint":"Treat every unannounced boat as an enemy probe.","requires":null,"delta":{"Glory":4,"Discipline":3,"Command":2},"flags":[],"outcome":"Your heavy pila hiss into the river fog, splintering the skiff’s oak gunwale just as the watch-horn wakes the entire picket line along the bank. Two dark figures splash frantically back toward the far shore, abandoning a waxed bundle of iron spearheads wrapped in oilcloth. By dawn, Centurion Rufus inspects the floating wreckage and commends your vigilance in the daily dispatches sent downriver."},{"label":"Creep down to the shingle and seize the smuggler alive for questioning","hint":"Requires steady authority to hold the picket silent.","requires":{"stat":"Command","min":14},"delta":{"Command":5,"Glory":4,"Favour":4},"flags":["captured_smuggler"],"outcome":"With two crisp hand-signals you hold the picket silent in the willows, then tackle the boatman cleanly as his keel scrapes gravel. Under Rufus’s knife-point, the terrified ferryman confesses that Kostobokoi war-bands are paying silver for Roman salt and ford-charts along this stretch. Legate Aper himself reads your report before noon and remembers who brought him live intelligence from the river."},{"label":"Wave the boatman off in exchange for a pouch of river-silver","hint":"Look the other way and fatten your belt.","requires":null,"delta":{"Purse":8,"Discipline":-4,"Glory":-2},"flags":["bribed_watch"],"outcome":"A quiet whistle brings the boatman close enough to toss a heavy leather purse onto the wet shingle before pushing his skiff back into the mist. You split a few coins with your watch-mate to buy his silence beside the brazier, yet the cold weight of the river-silver sits uneasily against your ribs whenever the patrol horn blows along the bank."}],"scene":{"env":"river_mist","chars":["protagonist","decimus"],"weather":"mist","eagle":false,"torch":true,"combat":false}},{"index":3,"title":"Iron at the Ford","beats":["() =>\n        `Three days later, the mist parts to reveal forty Kostobokoi riders splashing across the shallows with painted shields and barbed javelins.  Your century locks shields along the gravel bank, forty paces from the willow thicket.","Arrows clatter off iron bosses; a horse screams as javelins meet its chest. \\n\\nIn the second clash, a bearded rider breaks through the gap on your right, his long slashing sword catching Decimus across the thigh.","Decimus tumbles backward into the crimson shallows while, twenty paces upriver, the enemy’s horse-tail standard dips as its bearer’s mount stumbles in the mud."],"choices":[{"label":"Lock your shield over Decimus and cut the rider down","hint":"Save your comrade even if the glory of the standard passes you by.","requires":null,"delta":{"Discipline":6,"Command":3,"Glory":2},"flags":["saved_decimus"],"outcome":"You slam your iron boss into the horse’s muzzle, drag Decimus clear behind your bronze greaves, and drive your gladius upward beneath the rider’s mail shirt before he can wheel away. When the skirmish ends and the horns sound recall, Decimus grips your wrist with blood-slick fingers in the water. The third century remembers who stood over a fallen mate in the shallows."},{"label":"Charge upriver through the mud to seize the horse-tail standard","hint":"A captured banner makes a recruit’s name across the legion.","requires":null,"delta":{"Glory":8,"Command":4,"Discipline":-3},"flags":["took_banner"],"outcome":"You vault the dead horse, wrench the horse-tail standard from its stunned bearer, and hold it aloft until the remaining riders wheel and flee across the ford. Back on the gravel bank, Decimus is being carried off on a woolen cloak, pale and silent with pain, while the tribunes crowd around you to admire the captured trophy in the morning sun."},{"label":"Hold the center line and rally the wavering recruits with your shield","hint":"Keep the whole century intact.","requires":{"stat":"Discipline","min":35},"delta":{"Command":6,"Discipline":5,"Glory":4},"flags":[],"outcome":"You roar the century’s number and slam your shield-rim against the man beside you until the shaken line closes like a bronze gate across the ford. The Kostobokoi horses recoil from the unbroken hedge of iron, unable to find a single seam, and Centurion Rufus claps your shoulder hard as the bronze horn sounds general pursuit across the shallow gravel bars."}],"scene":{"env":"ford_ambush","chars":["protagonist","warleader"],"weather":"mist","eagle":false,"torch":true,"combat":true}},{"index":4,"title":"The Quartermaster’s Scales","beats":["() =>\n        `Campaign rations grow leaner as summer heat dries the frontier roads into choking dust.  Back at Viminacium’s stone granary, you are detailed to guard the supply wagons when you catch Quartermaster Cnaeus Tremellius himself altering the tally-sticks—shaving a tenth of the barley owed to the frontline centuries and loading the surplus onto a merchant’s mule-train bound for Sirmium.","\\n\\nTremellius freezes, a bronze stylus poised in his ringed hand.  \"A sharp-eyed legionary,\" he murmurs, glancing at your worn tunic.","\"Keep your mouth shut, and your belt will jingle all the way to winter quarters."],"choices":[{"label":"March straight to Legate Aper’s clerk and lay the altered tallies on his desk","hint":"Win clean honour, though Tremellius has friends in high tents.","requires":null,"delta":{"Glory":5,"Discipline":4,"Favour":-3},"flags":["exposed_tremellius"],"outcome":"Legate Aper orders the merchant mule-train seized before it clears the south gate of the fort. Tremellius is stripped of his clerkship and transferred to the baggage train in disgrace, swearing quiet vengeance as he passes you in iron chains. The men’s barley bowls are full that night, and your name is spoken with new respect down all the barracks rows."},{"label":"Accept Tremellius’s silver and look toward the ramparts","hint":"Fill your purse while the quartermaster handles the risk.","requires":null,"delta":{"Purse":12,"Discipline":-4,"Favour":3},"flags":["took_cut"],"outcome":"Tremellius drops twelve heavy silver denarii into your palm with a greasy, relieved smile and hurries the mule-train out through the gate. Your belt-purse grows thick, and the quartermaster’s clerks begin treating you with sudden courtesy around the granary—yet when the men of your tent-group complain of thin, watery porridge that week, you find yourself staring silently into the fire."},{"label":"Force Tremellius to unload the stolen sacks directly into your century’s wagons","hint":"Use his guilt to feed the men without starting a scandal.","requires":{"stat":"Command","min":20},"delta":{"Discipline":6,"Command":4,"Purse":3},"flags":["fed_century"],"outcome":"With your hand resting calmly on your gladius pommel, you give Tremellius ten heartbeats to choose between the legate’s lash and unloading every stolen sack onto your carts. By midnight, every tent in the third century has full barley rations, a few loose silver coins find your palm for your discretion, and Tremellius dares not breathe a word against you."}],"scene":{"env":"camp_braziers","chars":["protagonist","tremellius"],"weather":"snow","eagle":false,"torch":true,"combat":false}},{"index":5,"title":"The Broken Shield-Wall","beats":["() =>\n        `Autumn brings the legion across the Ister into the forested hills of the Carpi borderlands.  On the third day’s march, war-horns echo from the beech ridges.","Ambushers roll blazing logs down the ravine, splitting the column in two.  Ahead, Centurion Sextus Aelius Rufus takes a barbed lance through the shoulder and crashes into the ferns.","\\n\\nSmoke blinds the trail.  The baggage mules bolt, and half the century begins backing toward the stream.","Without someone to seize the vine-staff and hold the ridge, the entire third century will be rolled up before the cohorts behind can deploy."],"choices":[{"label":"Snatch Rufus’s fallen vine-staff and form a wedge on the high bank","hint":"Step into the centurion’s boots while iron flies.","requires":null,"delta":{"Command":8,"Glory":6,"Discipline":4},"flags":["rallied_ridge"],"outcome":"You lift the knotty vine-staff high above the drifting smoke and bellow the third century’s battle-cry until your throat tastes of copper and ash. Twenty men, then forty, lock shields around you on the mossy bank, turning the ravine ambush into a butcher’s yard for the charging tribesmen until the First Cohort arrives at the double to clear the ridge."},{"label":"Challenge the painted Kostobokoi war-leader in the clearing","hint":"Single combat can break an ambush—if your nerve holds.","requires":{"stat":"Glory","min":30},"delta":{"Glory":10,"Command":5,"Favour":4},"flags":["slew_champion"],"outcome":"You vault the burning log and meet the bronze-helmed war-leader blade to blade in the trampled ferns while both lines pause to watch. Twice his heavy iron axe chips your shield-rim before you feint low and drive your point cleanly through his throat. Seeing their chief fall in the clearing, the ambushers lose heart and melt back into the beechwoods."},{"label":"Fall back to shield the wounded Centurion and the legionary pay-chest","hint":"Save the officer and the silver, even at the cost of ground.","requires":null,"delta":{"Favour":6,"Purse":5,"Discipline":2},"flags":[],"outcome":"You drag the bleeding Rufus beneath a rocky overhang and hold the narrow path beside the iron-bound pay-chest with your shield until the auxiliary cavalry sweeps the ridge above. Rufus survives his lance wound, though three tents of baggage are lost in the ravine. The legate’s paymaster thanks you warmly afterward and slips a heavy silver reward into your hand."}],"scene":{"env":"forest_clearing","chars":["protagonist","warleader"],"weather":"snow","eagle":false,"torch":true,"combat":true}},{"index":6,"title":"The Vine-Staff","beats":["undefined"],"choices":[{"label":"Strike Caelius’s shoulder with the ash staff and order him on night latrine duty","hint":"Enforce the letter of Roman discipline without hesitation.","requires":null,"delta":{"Discipline":6,"Command":4,"Glory":2},"flags":["broke_caelius"],"outcome":"The ash staff cracks sharply across Caelius’s leather jerkin in full view of the formed ranks, echoing down the quiet barracks street. For three long heartbeats his hand twitches toward his belt dagger, then the iron habit of twenty years wins out and he snaps to rigid attention. Nobody slouches in your ranks for the rest of the autumn campaign."},{"label":"Dismiss the line, then share a cup of wine with Caelius behind the tents","hint":"Win the old soldier’s counsel instead of making an enemy.","requires":{"stat":"Purse","min":3},"delta":{"Command":4,"Discipline":3,"Purse":-3},"flags":["spared_caelius"],"outcome":"You buy a flask of decent Falernian from the sutler with three bronze coins and hand Caelius the first cup behind the quiet tent-lines. \"I need your eyes on the rear rank, old man,\" you tell him plainly over the spiced wine. Caelius grunts, drains the cup in one long swallow, and by morning his mail shines like new silver."},{"label":"Strip Caelius of his extra ration-chit and fine him five days’ pay","hint":"Hit a veteran where it hurts—his belt-purse.","requires":null,"delta":{"Purse":4,"Discipline":3,"Favour":2},"flags":[],"outcome":"You scratch Caelius’s name onto the fine-roll in front of the formed tents and pocket the administrative fee allowed to an optio by camp custom. The veteran’s jaw locks hard, and he pays without a word of protest, though a cold, bitter silence follows you down the row of leather tents for the rest of that long, uneasy winter evening."}],"scene":{"env":"barracks_night","chars":["protagonist","decimus"],"weather":"snow","eagle":false,"torch":true,"combat":false}},{"index":7,"title":"The Tribune’s Supper","beats":["undefined"],"choices":[{"label":"Sign the falsified muster-roll and accept Gallus’s patronage","hint":"Gain powerful backing at the cost of a dangerous secret.","requires":null,"delta":{"Favour":10,"Purse":8,"Discipline":-5},"flags":["falsified_roll"],"outcome":"You dip the reed pen and scratch your seal beside Gallus’s on the wax tablet without letting your hand shake. The tribune smiles, pours you another cup of vintage wine, and slips a heavy pouch of gold into your sleeve. Yet as you walk back through the freezing frost to your barracks, you know Gallus now owns a piece of your name."},{"label":"Refuse politely and leave the wax tablet unsigned","hint":"Keep your honour clean, even if the tribune turns cold.","requires":null,"delta":{"Discipline":5,"Glory":4,"Favour":-8},"flags":["refused_gallus"],"outcome":"You set the bronze stylus down beside the untouched wine cup and rise slowly from the couch. Gallus’s practiced smile vanishes like frost in a blacksmith’s forge. \"A virtuous optio,\" he hisses softly as you salute and step out into the swirling snow. \"Let us see how long virtue keeps you warm when the winter dispatches go south to Rome.\""},{"label":"Propose filling the missing thirty names with local Dardanian auxiliaries","hint":"Turn a paper fraud into real spears.","requires":{"stat":"Favour","min":22},"delta":{"Command":5,"Favour":5,"Discipline":3},"flags":[],"outcome":"Gallus blinks in surprise, then laughs softly at the quiet elegance of your practical compromise. Within ten days, thirty tough Dardanian hill-men are sworn in under your eye and drilled hard along the timber palisade, giving the cohort real blades on the river wall while keeping the tribune’s parchment ledgers spotless for the governor’s formal audit in the coming spring."}],"scene":{"env":"tribune_tent","chars":["protagonist","gallus"],"weather":"embers","eagle":false,"torch":true,"combat":false}},{"index":8,"title":"The Salt-Marsh Ambush","beats":["() =>\n        `With spring campaigns opening, you lead the century’s vanguard across the reeds of the Tisza salt-marshes, escorting twenty ox-wagons of heavy siege timber.  White mist clings low to the narrow earthen causeway, hiding the dark water on either side.","Suddenly, flaming arrows arc out of the alder thickets, setting the lead wagon’s oiled canvas ablaze. \\n\\nKostobokoi horsemen splash through the shallow salt-pans on both flanks, trying to trap the column between burning carts and waist-deep mire.","The hired ox-drivers panic, cutting their leather traces while the men of the century look to you for orders."],"choices":[{"label":"Order the burning wagons tipped into the ditch and rush the high ridge","hint":"Pay the drivers out of pocket to clear the causeway and seize dry ground.","requires":{"stat":"Purse","min":4},"delta":{"Command":6,"Discipline":4,"Glory":4,"Purse":-4},"flags":["burned_wagons"],"outcome":"You toss four silver pieces to the terrified teamsters to keep them steady, then your men heave the blazing carts off the earthen causeway into the ditch. Clearing a narrow lane through the choking smoke, you lead a disciplined wedge charge up the dry ridge, where your javelins break the horsemen’s encirclement. Every Roman legionary walks off that muddy salt-marsh alive."},{"label":"Form a hollow square around the timber and fight through the reeds","hint":"Requires iron cohesion under fire.","requires":{"stat":"Discipline","min":42},"delta":{"Glory":8,"Command":6,"Favour":4},"flags":[],"outcome":"Locked shoulder-to-shoulder around the frightened oxen, the whole century inches forward through stinging smoke, dousing flames with cold marsh mud while spearing every horseman who rides within six paces. You bring all twenty heavy timber wagons into camp intact before dusk, earning a laurel-wreath mention in Legate Aper’s general dispatches for the coming spring campaign across the northern Danube frontier."},{"label":"Hold the rear with ten picked men while the drivers whip the teams clear","hint":"Pay in blood and bruises to buy the column time.","requires":null,"delta":{"Glory":6,"Discipline":5,"Command":3},"flags":[],"outcome":"You plant your hobnailed boots in the slippery salt-mud with ten grim volunteers, trading shield-blows for twenty brutal minutes until the last ox-wagon rumbles safely onto solid ground. A jagged iron arrow grazes your collarbone through the mail shirt, yet the men cheer loudly as they carry you back into the camp on crossed spears, oak shields, and blood-stained cloaks."}],"scene":{"env":"salt_marsh_fire","chars":["protagonist","warleader"],"weather":"embers","eagle":false,"torch":true,"combat":true}},{"index":9,"title":"The Mutiny of the Ninth Cohort","beats":["() =>\n        `Three months without silver pay—and grim news that the imperial treasury in Rome has delayed the frontier chest—ignites the Ninth Cohort in the winter quarters of Singidunum.  At dusk, pitch torches flare around the Eagle shrine.","Two hundred legionaries smash open the officers’ wine-cellar, shouting that they will march south over the tribunes’ bodies unless coin is weighed out tonight. \\n\\nCenturion Rufus is away riding with the cavalry screen.","Tribune Gallus bars himself inside the stone headquarters, leaving the mutineers roaring outside the timber palisade with drawn swords and lifted standards."],"choices":[{"label":"Empty your own purse onto a drumhead and pledge your silver to the men’s bread","hint":"Spend your coin to buy calm.","requires":{"stat":"Purse","min":18},"delta":{"Purse":-15,"Discipline":8,"Command":6,"Glory":4},"flags":["paid_cohort"],"outcome":"The heavy clatter of your own silver pouring onto the drumhead stills the shouting faster than any bronze trumpet in camp. Angry men stare at the gleaming coin, then at your bloodied tunic and steady eyes. By midnight the pitch torches are doused, the wine-cellar is barred, and the Ninth Cohort returns quietly to its leather tents chanting your name."},{"label":"March into the torchlight with six loyal veterans and arrest the ringleaders","hint":"Crush the mutiny at sword-point before it spreads.","requires":null,"delta":{"Command":7,"Favour":6,"Discipline":-3,"Glory":4},"flags":["crushed_mutiny"],"outcome":"Steel rings sharply against iron in the smoky torchlight as your wedge hits the shrine steps. Before the drunken crowd can surge forward, your six veterans pin the three loudest instigators in iron chains. The mutiny collapses in sullen silence; Legate Aper pins a silver neck-torc to your armour at dawn, though the Ninth Cohort watches you with cold eyes."},{"label":"Stand on the shrine steps and promise to carry their grievances to the Legate","hint":"Bridge the gap between barracks and command.","requires":null,"delta":{"Discipline":5,"Glory":3,"Favour":-3},"flags":["mediated_mutiny"],"outcome":"You speak plainly without drawing your blade, naming every hard march, frozen watch, and empty belly they have endured since spring. One by one, the drawn swords drop back into leather scabbards around the shrine. The senior officers call you soft for parleying with mutineers, yet not a single drop of Roman blood stains the Eagle’s stone steps before dawn."}],"scene":{"env":"mutiny_snow","chars":["protagonist","mutineer"],"weather":"snow","eagle":true,"torch":true,"combat":false}},{"index":10,"title":"Before the Eagle","beats":["undefined"],"choices":[{"label":"Present the century’s battle-tallies and demand judgement by your scars","hint":"Let your record in the line speak.","requires":{"stat":"Glory","min":42},"delta":{"Command":8,"Glory":5,"Favour":4},"flags":["triumph_tribunal"],"outcome":"You unbuckle your woolen tunic to show the Tisza arrow-scar and lay three captured enemy standards before the Eagle’s stone pedestal for all to see. Legate Aper rises slowly from his curule chair, silences the murmuring clerks with one raised hand, and proclaims you Centurion of the Third Century on the spot to a thunderous roar of approving bronze shields."},{"label":"Call your veterans to testify to your fairness and steady hand","hint":"Rely on the men’s trust to carry the tribunal.","requires":null,"delta":{"Discipline":6,"Command":5,"Favour":-2},"flags":[],"outcome":"Decimus and six scarred legionaries step forward in polished mail, speaking plainly of the food you shared, the wet ditches you dug, and the ridges you held together under fire. Aper listens closely, fines you a nominal sum for irregular procedure, and confirms your promotion to Centurion while the tribunes look on in tight-lipped, resentful, and uneasy silence across the hall."},{"label":"Quietly pass a sealed purse to the Legate’s chief clerk before the hearing","hint":"Grease the wheels of Roman justice.","requires":{"stat":"Purse","min":10},"delta":{"Purse":-10,"Favour":5,"Command":4,"Glory":-3},"flags":[],"outcome":"The chief clerk’s wax tablet mysteriously misplaces the sharpest accusations before Legate Aper ever breaks the red seal on the scroll. The hearing ends in ten brisk minutes with a mild reprimand and your centurion’s vine-staff laid across your palms, though a few older officers trade knowing, cynical glances across the crowded, torch-lit stone hall as you take your staff."}],"scene":{"env":"eagle_tribunal","chars":["protagonist","gallus"],"weather":"snow","eagle":true,"torch":true,"combat":false}},{"index":11,"title":"The Siege of Drubeta","beats":["() =>\n        `As newly minted Centurion of the Third Century, you wear the transverse horsehair crest and lead eighty seasoned men against the timber-and-stone hillfort of Drubeta.","King Zuras’s Kostobokoi warriors line the high palisade, pouring boiling pitch, iron darts, and heavy river stones down the steep earthen approach while war-horns bray from the watchtowers.","\\n\\nLegate Aper rides along the muddy siege trench in his crimson cloak and gives your century the honour—and the butcher’s bill—of opening the eastern wall before the early autumn rains turn the siege lines into a flooded, impassable swamp."],"choices":[{"label":"Drive a covered sapper’s gallery under the corner tower by night","hint":"Patient engineering breaks stone without wasting lives.","requires":null,"delta":{"Command":6,"Discipline":6,"Glory":4},"flags":["sapped_drubeta"],"outcome":"For four sleepless nights your men shore up heavy oak beams beneath the northeast tower while archers keep the wall-walkers ducking behind their painted shields. At dawn, you fire the pitch-soaked props; the stone tower collapses in a thunderous roar of grey dust, and your century pours cleanly through the smoking breach with iron shields locked tight against the defenders."},{"label":"Lead a daylight ladder-assault straight up the gatehouse parapet","hint":"First man over the wall wins the Mural Crown.","requires":null,"delta":{"Glory":10,"Command":5,"Discipline":-4},"flags":["mural_crown"],"outcome":"With your transverse crest blazing in the morning sun, you climb through a hail of stones, cut down the gate-captain on the wooden walkway, and kick the barred oak doors open from inside. Half a dozen of your best men fall on the ladders, yet Legate Aper places the golden Mural Crown upon your scarred brow before the cheering cohorts."},{"label":"Bribe a captured salt-trader to open the postern drain for twenty men","hint":"Use coin and cunning.","requires":{"stat":"Purse","min":12},"delta":{"Purse":-10,"Command":7,"Favour":5,"Glory":3},"flags":[],"outcome":"Ten silver denarii and a written promise of safe-conduct unlock the rusted iron grate beneath the hillfort’s deep stone cistern. You slip twenty picked blades through the cold, waist-deep drain at midnight, taking the sleeping gatehouse in dead silence and swinging the main oak doors wide before King Zuras’s startled garrison even reaches their stacked spears in the inner courtyard."}],"scene":{"env":"drubeta_siege","chars":["protagonist","decimus"],"weather":"embers","eagle":false,"torch":true,"combat":true}},{"index":12,"title":"The Envoy from Rome","beats":["() =>\n        `Drubeta’s ashes are still warm when a Praetorian escort rides into camp, their cloaks purple-bordered and their horses lathered from the south road.  Gaius Oppius Sabinus, special envoy from the Palatine, brings sealed dispatches—and a quiet warning.","Rumours have reached Rome that Legate Aper is growing too popular with the Danube legions, paying bonuses in his own name. \\n\\nOppius summons you privately after dusk.","\"The Emperor values officers who remember where their pay is minted,\" he says smoothly.  \"Tell me honestly: is Aper loyal, or is he building a private army on the Ister?"],"choices":[{"label":"Vouch unreservedly for Legate Aper’s loyalty to Rome and the Eagle","hint":"Stand by your commander, whatever the Palatine thinks.","requires":null,"delta":{"Discipline":5,"Glory":4,"Favour":-4,"Command":3},"flags":["defended_aper"],"outcome":"Oppius studies your scarred face for a long, cold moment before dipping his reed quill into the bronze inkpot. \"Loyalty to a general is admirable—until it becomes treason,\" he replies softly, sealing the ledger with red wax. Word of your blunt, unyielding stance reaches Aper by morning, binding the scarred Legate to you like forged Roman iron for the trials ahead."},{"label":"Give Oppius carefully hedged praise while offering your own eyes on the frontier","hint":"Play the Palatine’s game without outright betrayal.","requires":{"stat":"Favour","min":30},"delta":{"Favour":8,"Command":4,"Glory":2},"flags":["palatine_ear"],"outcome":"You praise Aper’s hard-won victories along the river while noting smoothly that the men’s pay-chest needs regular imperial oversight from Rome. Oppius nods appreciatively, sealing a warm letter of commendation with your name upon it. You have gained a powerful friend on the Palatine Hill without spilling a single drop of ink against your own general on the northern frontier."},{"label":"Hand Oppius a list of Aper’s irregular requisitions and private treaties","hint":"Trade your Legate’s secrets for rapid imperial advancement.","requires":null,"delta":{"Favour":12,"Purse":10,"Discipline":-8,"Glory":-5},"flags":["betrayed_aper"],"outcome":"Oppius locks your parchment into his bronze dispatch-box with a thin, satisfied smile and pours you a cup of spiced wine. Within a week, heavy silver coin arrives in your tent by imperial courier, yet when you pass the Legate’s standard on the parade ground, even the scarred veterans of the third century lower their eyes in cold, heavy silence."}],"scene":{"env":"palatine_envoy","chars":["protagonist","oppius"],"weather":"embers","eagle":false,"torch":true,"combat":false}},{"index":13,"title":"The Night of the Red Snow","beats":["undefined"],"choices":[{"label":"Cut your way through the ambushers and rally the cohort’s trumpet-line","hint":"Turn survival into counterattack in the snow.","requires":null,"delta":{"Glory":7,"Command":5,"Discipline":4},"flags":[],"outcome":"Your gladius flashes in the orange firelight, dropping the nearest assassin in the red snow before his companions scatter into the drifting smoke. You seize the bronze watch-horn from a fallen trumpeter and blow the loud assembly, rallying two veteran centuries to drive the Kostobokoi raiders back over the timber palisade into the freezing river darkness beyond the outer camp ditch."},{"label":"Signal Decimus’s veterans to seal the burning granary alley with a shield-cordon","hint":"Your saved comrade’s contubernium flanks the plotters.","requires":null,"delta":{"Command":8,"Favour":6,"Discipline":4},"flags":["caught_plotters"],"outcome":"Decimus answers your sharp whistle from the snowdrifts, leading his veteran file to slam their shields across the far end of the alley. Trapped between two walls of iron, two assassins surrender alive and confess under questioning who paid them in silver to strike you down. By dawn, your quiet authority in the legion stands higher than any tribune’s in camp."},{"label":"Shield the granary wells first so the legion does not starve this winter","hint":"Put the army’s survival ahead of personal vengeance.","requires":null,"delta":{"Discipline":7,"Command":4,"Glory":3},"flags":[],"outcome":"Leaving the cloaked shadows to melt back into the night, you form a steady bucket-chain from the stone cisterns and save three-quarters of the winter barley before the burning roof beams fall. When snow buries the frontier roads a week later, the whole Thirteenth Vindex remembers whose foresight and steady command kept their winter mess-pots full through the bitter frost."}],"scene":{"env":"red_snow","chars":["protagonist","mutineer"],"weather":"snow","eagle":false,"torch":true,"combat":true}},{"index":14,"title":"The Crossing of the Frozen Ister","beats":["() =>\n        `By January, the great Ister freezes solid enough to bear iron-shod wagons and cavalry squadrons.  King Zuras gathers his host on the far plain, believing Rome will huddle behind stone walls until spring thaw.","Legate Aper disagrees: he appoints you acting Senior Centurion to lead the vanguard across the groaning river ice at dawn. \\n\\nHalfway across the white expanse, artillery stones from the far bank crack the ice ahead.","A baggage wagon plunges through into black water, and the leading manipule hesitates as the frozen crust shudders beneath their hobnailed boots."],"choices":[{"label":"Spread the centuries in loose skirmish order and double-time to the far bank","hint":"Lighten the weight on the ice and keep momentum.","requires":null,"delta":{"Command":7,"Glory":5,"Discipline":4},"flags":[],"outcome":"You bark the order to open files across the frozen river before panic can take hold among the leading ranks. Spread out over fifty paces, the legionaries sprint lightly over the groaning river ice and slam into the Kostobokoi pickets before they can reload their slings, securing a solid bridgehead on the northern bank before the pale winter sun clears the pines."},{"label":"Haul the sinking wagon’s torsion-catapults onto dry ice before advancing","hint":"Save the heavy engines for the coming battle.","requires":{"stat":"Discipline","min":52},"delta":{"Command":6,"Discipline":6,"Favour":4},"flags":["saved_artillery"],"outcome":"Ten grim volunteers plunge into waist-deep freezing water with hemp ropes while you hold the perimeter on the cracked ice with locked shields. Together you drag the bronze-sprung scorpio engines clear onto thick ice and haul them ashore, giving the Thirteenth Vindex devastating long-range artillery fire for the pitched battle waiting ahead on the snow-covered northern plain beyond the river."},{"label":"Order the pioneers to lay hurdles and shields across the cracked channel","hint":"Build a floating causeway under arrow fire.","requires":null,"delta":{"Discipline":5,"Glory":4,"Command":4},"flags":[],"outcome":"Wicker hurdles and spare oak shields bridge the black, steaming gap in ten frantic minutes of labour under scattered arrow fire from the frosty reeds. Your men cross dry-shod in steady column while auxiliary archers cover the northern bank, earning a quiet, approving nod and a raised hand from Legate Aper as he rides his horse onto the snowy shore."}],"scene":{"env":"frozen_ister","chars":["protagonist","decimus"],"weather":"snow","eagle":true,"torch":true,"combat":false}},{"index":15,"title":"The Field of Eagles","beats":["() =>\n        `On a wind-scoured plain ringed by snowy pines, King Zuras deploys six thousand Kostobokoi foot and heavy Sarmatian lancers in a deep wedge.  The Thirteenth Vindex forms three iron lines, the gilded Eagle gleaming in the pale winter sun at the center of the First Cohort while war-horns echo across the frost.","\\n\\nAt midday, Zuras’s lancers smash into the left flank, scattering the auxiliary horse and wheeling straight toward the exposed Eagle-bearer.  Across the trampled snow, Legate Aper’s horse goes down in the bloody melee fifty paces away beneath a storm of lances."],"choices":[{"label":"Wheel the First Cohort’s reserve maniples to form a bronze wall around the Eagle","hint":"Protect the sacred standard and break the lancer charge.","requires":null,"delta":{"Command":9,"Discipline":6,"Glory":6},"flags":["saved_eagle"],"outcome":"You slam your transverse-crested helmet down and pivot three hundred seasoned shields straight into the path of the charging Sarmatian lancers. Heavy pila bristling from the front rank impale the lead horses in mid-stride; the Golden Eagle never dips a single inch, and King Zuras’s armoured horsemen shatter in bloody confusion against your unbroken, bristling iron wall of legionary shields."},{"label":"Lead a counter-charge straight at King Zuras’s royal banner","hint":"Cut off the serpent’s head.","requires":{"stat":"Glory","min":55},"delta":{"Glory":12,"Command":7,"Favour":5},"flags":["broke_zuras"],"outcome":"With your centurion’s gladius raised high above the swirling melee, you punch through a gap in the shield-wall and strike down Zuras’s standard-bearer in the trampled crimson snow. Seeing his royal banner fall, the king himself wheels his wounded stallion and flees toward the snowy pine hills, turning the Kostobokoi battle-line into a roaring, desperate rout across the plain toward the frozen river."},{"label":"Ride into the melee to drag Legate Aper from beneath his fallen horse","hint":"Save the general’s life in view of the whole army.","requires":null,"delta":{"Favour":10,"Glory":6,"Command":4},"flags":["saved_aper"],"outcome":"You vault a dying war-charger, hew aside two armoured Sarmatian lancers with your short blade, and haul the bruised Legate onto a spare cavalry mount amidst flying splinters of broken spears. Aper grasps your forearm firmly in front of the cheering standards: \"Whatever I hold in Rome,\" he swears aloud before the assembled cohorts, \"half of it is yours by right.\""}],"scene":{"env":"field_of_eagles","chars":["protagonist","warleader"],"weather":"embers","eagle":true,"torch":true,"combat":true}},{"index":16,"title":"The General’s Tent","beats":["() =>\n        `Victory leaves the plain littered with broken lances and smoking campfires, yet the hardest battle waits inside the Legate’s crimson pavilion.  Legate Aper lies feverish from a deep lance-graze while Praetorian envoy Oppius waits outside with fresh imperial warrants—demanding Aper’s immediate recall to Rome to answer charges of dangerous ambition, and offering you interim command of the frontier cohorts.","\\n\\nOutside, the weary legionaries chant both Aper’s name and yours around the braziers.  A single word from you decides whether your wounded commander goes back to Rome in chains or in triumph."],"choices":[{"label":"Stand beside Aper’s litter and refuse Oppius’s warrant until the treaty is signed","hint":"Risk imperial wrath to shield your commander.","requires":null,"delta":{"Discipline":6,"Glory":6,"Favour":-8,"Command":5},"flags":["shielded_aper"],"outcome":"You step onto the crimson pavilion steps in blood-crusted armour, three hundred scarred veterans standing silent behind you in the trampled snow with scarred hands resting on their sword hilts. Oppius’s gloved hand freezes over the red wax warrant. Seeing cold steel gleaming in the brazier firelight, the Palatine envoy bows stiffly and agrees to delay the recall until the spring thaw."},{"label":"Accept interim command and escort Aper south with full military honours","hint":"Respect Rome’s law while preserving the general’s dignity.","requires":{"stat":"Command","min":60},"delta":{"Command":8,"Favour":8,"Glory":5},"flags":["honourable_succession"],"outcome":"You sit beside the feverish Legate until dawn and persuade Aper to obey the Emperor’s summons with his head held high, escorted down the south road by an honour guard of your finest veteran centurions. Oppius breathes in quiet relief as the column departs, and the next Palatine dispatches confirm your promotion to Primus Pilus—First Spear of the entire Thirteenth Vindex legion."},{"label":"Take Oppius’s seal and arrest Aper’s closest tribunes—starting with Gallus","hint":"Clear the board and claim the frontier command outright.","requires":null,"delta":{"Favour":10,"Purse":10,"Discipline":-6,"Command":4},"flags":["seized_command"],"outcome":"By midnight, Tribune Gallus and two of Aper’s closest aides sit under armed guard inside the cold stone strongroom with their signet rings confiscated. Oppius congratulates you smoothly on your decisive loyalty to the Palatine and places the interim command seal in your palm, though the campfires of the veteran cohorts burn strangely quiet around your crimson pavilion in the winter night."}],"scene":{"env":"generals_tent","chars":["protagonist","aper"],"weather":"embers","eagle":true,"torch":true,"combat":false}},{"index":17,"title":"The Final Standard","beats":["() =>\n        `Spring thaw returns to the Ister, and envoys from the broken Kostobokoi tribes kneel before the turf tribunal at Viminacium.  Behind them, the Golden Eagle of the Thirteenth Vindex catches the morning sun—the very same standard you swore upon as a shivering, penniless Umbrian recruit years ago.","\\n\\nBefore you lie three futures: a summons to the Praetorian Guard in Rome, the permanent command of the frontier fortresses, or a quiet retirement with the silver you have carved from twenty hard campaigns.  The bronze horn-blowers wait silently for your final word."],"choices":[{"label":"Raise the Golden Eagle and accept the Primus Pilus command on the frontier","hint":"Give your life to the legion that made you.","requires":null,"delta":{"Command":8,"Glory":6,"Discipline":5},"flags":["chose_eagle"],"outcome":"You lift the heavy gilded standard-staff in both scarred hands until the bronze eagle wings catch the sharp spring wind. A thunderous roar rises from six thousand iron-clad throats, shaking the timber palisade along the swollen river. Whatever emperors rise or fall on the marble Palatine Hill, this northern frontier border belongs to you and the loyal men who bled beside you."},{"label":"Accept the Palatine summons and march south toward Rome","hint":"Step onto the grand stage of imperial politics.","requires":{"stat":"Favour","min":35},"delta":{"Favour":8,"Glory":5,"Command":4},"flags":["chose_rome"],"outcome":"With sealed imperial letters tucked securely in your belt and a purple-bordered cloak pinned across your scarred shoulders, you ride south through the mountain passes toward the capital. Behind you, the horns of the Thirteenth Vindex sound a triple bronze salute—a soldier’s proud farewell to one of their own who climbed all the way from the mud to the marble halls of Rome."},{"label":"Lay down the vine-staff and take your discharge grant for a quiet estate","hint":"Walk away whole while your silver and scars are still yours.","requires":null,"delta":{"Purse":8,"Discipline":3},"flags":["chose_peace"],"outcome":"You unbuckle your transverse-crested bronze helmet and lay it gently beside the quiet Eagle shrine in the morning mist. Decimus and the scarred old veterans clasp your forearm one last time in heavy silence before you turn your horse south toward warm Umbrian vineyards, silver olive groves, and a quiet, sunlit bed that never hears a night-watch horn blow again."}],"scene":{"env":"final_standard","chars":["protagonist","aper"],"weather":"snow","eagle":true,"torch":true,"combat":false}}],"endings":[{"id":"praetorian-summons","title":"The Eagle’s Shadow in Rome","subtitle":"","text":"You rode into Rome not as a supplicant, but as a Primus Pilus whose name was already whispered in the Palatine porticoes. Within a year, your frontier scars and steady judgement earned you a tribune’s sash in the Praetorian Guard, commanding the cohorts that watch the Emperor’s own threshold. Senators who had never held a gladius courted your nod in the colonnades, while old Praetorian centurions recognized the iron of the Danube in your stride.\n\nYet in the quiet hours before dawn, when marble courtyards smell of laurel oil rather than wet wool and woodsmoke, you still catch yourself listening for the groan of the frozen Ister. You never forgot the muddy ditch at Viminacium, nor the men who held the shield-wall beside you when the mist broke. Whenever a dusty dispatch arrives from the Thirteenth Vindex, you see to it personally that their pay-chest is full, their widows are pensioned, and their dead are carved in bronze—for a soldier who remembers his century rules both the camp and the city."},{"id":"iron-shepherd","title":"The Iron Shepherd of the Frontier","subtitle":"","text":"For fifteen more winters, your name was the stone wall that held the northern border intact. Raised to Camp Prefect of Viminacium, you rebuilt the timber watchtowers in dressed limestone, kept the quartermasters’ bronze scales honest, and taught three generations of raw Umbrian and Illyrian recruits how to lock shields in river fog without flinching. Under your eye, no century ever marched on short rations or slept behind an unguarded ditch.\n\nWhen the Kostobokoi chieftains rode in each spring to renew the peace, they asked not for the governor’s wax seal, but for your spoken word—knowing that the Centurion who had broken them on the frozen Ister never broke an oath once given. Old comrades stayed at your right hand until both your beards turned grey. When at last they carried you to the funeral pyre beside the Eagle shrine, six thousand iron-shod boots struck the earth in unison, and your name passed into the marching songs of the Thirteenth Vindex."},{"id":"golden-exile","title":"The Golden Estate of Pannonia","subtitle":"","text":"You left the frontier with your bones unbroken, a heavy chest of imperial silver, and enough hard-won wisdom to outlast three emperors and a dozen ambitious tribunes. On the sunny limestone slopes south of Sirmium, you bought eighty acres of terraced vines, a stout stone villa with a heated bath, and a flat-bottomed river-barge that carried grain to the very forts you once defended through sleet and arrow-storm.\n\nOld comrades passing south from the Danube always found a warm hearth, salted pork, and a jug of unwatered wine waiting inside your courtyard gate. Sometimes, on winter evenings when sleet rattled the wooden shutters, you took down your dented gladius and the battered ash vine-staff from above the hearth and turned them in the firelight. You had not died beneath a golden Eagle on some nameless ridge—you had outlived the war, kept your soul intact, and bought the quiet peace that every shivering recruit only dreams of."},{"id":"tribunes-reckoning","title":"The Tribune’s Reckoning","subtitle":"","text":"On the frontier, cold steel can win a ridge, yet ink in a warm tent can still unmake a soldier’s career. Though you fought through mud, frost, and pitched battle without once stepping backward, the enemies you made in headquarters never stopped writing careful dispatches to the governor’s clerks in Rome. When the final peace was signed and the laurel wreaths were handed out, your name on the promotion list was quietly crossed through in red wax.\n\nTransferred to a dusty coastal garrison in Illyricum far from the Danube banners, you spent your remaining years training raw levies who had never seen a Sarmatian lancer. Yet the veterans of the Thirteenth Vindex never forgot who stood over them at the willow ford and the salt-marsh causeway. Years later, a small bronze plaque appeared unofficially beside the camp shrine at Viminacium—bearing your name, your century, and the simple words: He kept faith with the men."},{"id":"broken-vine-staff","title":"The Broken Vine-Staff","subtitle":"","text":"Power bought through coin, whispered secrets, and broken trust proved brittle the moment the winter storms finally cleared. With Legate Aper’s allies muttering against you in the barracks rows and the Palatine envoy moving smoothly on to newer favourites, you found yourself commanding a legion that obeyed your voice only as long as the silver lasted in the pay-chest. Every night watch felt longer than the last, and no veteran lingered by your brazier.\n\nWhen an imperial audit of old muster-rolls and granary tallies finally caught up with the headquarters tent, no scarred soldier stepped forward from the ranks to swear for your name. Stripped of your transverse horsehair crest and granted a quiet, bitter discharge without honours, you rode south alone along the rain-slicked road. Behind you, the Golden Eagle still gleamed above Viminacium—a bright symbol of an honour you had traded away one small compromise at a time."},{"id":"martyr-of-the-ford","title":"The Standard’s Price","subtitle":"","text":"You never learned how to bow smoothly to a tribune or count copper coins in a quiet tent—only how to stand in the front rank where the iron flew thickest and the horns blew loudest. From the willow ford to the Field of Eagles, your scarred shield became a living legend among the raw recruits, a rallying point whenever the shield-wall began to buckle under Kostobokoi axes and Sarmatian lances.\n\nYet glory without cold calculation burns fast in a long war. Wounded twice in the final winter crossing and passed over by smoother, better-connected officers for the highest command, you lived out your years as an honoured evocatus, limping along the stone ramparts with a silver neck-torc gleaming on your chest. Young soldiers still pointed you out by the winter braziers as the man who had stared down a Kostobokoi king in the red snow and never taken a single backward step."},{"id":"frontier-ghost","title":"Veteran of the Lost Cohort","subtitle":"","text":"Twenty years on the Ister frontier leaves a man carved out of oiled leather, pale scar tissue, and stubborn, unyielding endurance. You neither conquered Rome nor fell in bitter disgrace; instead, you survived the mud, the frost, the midnight mutinies, and the long, aching silences between frontier campaigns. When your discharge papers were finally stamped in red wax, you folded your worn legionary cloak, shouldered your pack, and walked south at your own steady pace.\n\nAt roadside taverns from Singidunum to Aquileia, travelling merchants and wide-eyed young recruits still bought you sour wine to hear how the Thirteenth Vindex crossed the groaning river ice and broke King Zuras’s host. You raised your earthenware cup to the comrades who stayed behind beneath the turf mounds along the river, knowing that for a few hard, unforgettable years, you had carried the Golden Eagle high and never once let it touch the mud."}]};
+  const SAVE_KEY = 'golden_eagle_anim_v1';
+
+  // --- Audio Engine (Muted by default, pure WebAudio synthesis) ---
+  let muted = true;
+  let audioCtx = null;
+  let windNode = null;
+
+  function ensureAudio() {
+    if (muted) return null;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!audioCtx) {
+      try { audioCtx = new Ctx(); } catch { return null; }
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function startAmbience() {
+    const ctx = ensureAudio();
+    if (!ctx || windNode) return;
+    try {
+      const bufferSize = ctx.sampleRate * 2;
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      noise.loop = true;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 260;
+      filter.Q.value = 1.4;
+
+      const gain = ctx.createGain();
+      gain.gain.value = 0.025;
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start();
+      windNode = { noise, gain };
+    } catch {}
+  }
+
+  function stopAmbience() {
+    if (windNode) {
+      try { windNode.noise.stop(); } catch {}
+      windNode = null;
+    }
+  }
+
+  function playCue(kind) {
+    if (muted) return;
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      if (kind === 'drum') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(115, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.32);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      } else {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(kind === 'advance' ? 320 : 440, now);
+        osc.frequency.exponentialRampToValueAtTime(kind === 'advance' ? 240 : 520, now + 0.12);
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      }
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.36);
+    } catch {}
+  }
+
+  function updateMuteButtons() {
+    const label = muted ? 'Muted' : 'Sound';
+    document.getElementById('btn-mute').textContent = label;
+    document.getElementById('btn-title-mute').textContent = label;
+    document.getElementById('btn-ending-mute').textContent = label;
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    updateMuteButtons();
+    if (muted) stopAmbience();
+    else startAmbience();
+  }
+
+  // --- Story State & Logic ---
+  let state = {
+    screen: 'title', // 'title' | 'play' | 'ending'
+    chapterIndex: 0,
+    beatIndex: 0,
+    showingOutcome: false,
+    lastOutcome: null,
+    stats: { ...STORY_DATA.initial },
+    flags: {},
+    endingId: null
+  };
+
+  function rankFor(st) {
+    const cmd = st.stats.Command || 0;
+    const ch = st.chapterIndex || 0;
+    if (ch >= 16 && cmd >= 65) return 'Primus Pilus (First Spear)';
+    if (ch >= 14 && cmd >= 50) return 'Senior Centurion';
+    if (ch >= 10 || cmd >= 42) return 'Centurion';
+    if (ch >= 6 || cmd >= 28) return 'Optio';
+    if (ch >= 2) return 'Legionary';
+    return 'Recruit';
+  }
+
+  function evaluateEnding(s) {
+    if (s.flags.chose_rome && s.stats.Favour >= 35 && s.stats.Command >= 50 && s.stats.Glory >= 50) return 'praetorian-summons';
+    if (s.stats.Discipline >= 60 && s.stats.Command >= 55 && !s.flags.betrayed_aper) return 'iron-shepherd';
+    if (s.flags.chose_peace || s.stats.Purse >= 38) return 'golden-exile';
+    if ((s.flags.insulted_gallus || s.flags.refused_gallus) && s.stats.Favour < 25) return 'tribunes-reckoning';
+    if (s.stats.Discipline < 25 || s.flags.betrayed_aper) return 'broken-vine-staff';
+    if (s.stats.Glory >= 65 && s.stats.Command < 55) return 'martyr-of-the-ford';
+    return 'frontier-ghost';
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        screen: state.screen,
+        chapterIndex: state.chapterIndex,
+        beatIndex: state.beatIndex,
+        showingOutcome: state.showingOutcome,
+        lastOutcome: state.lastOutcome,
+        stats: state.stats,
+        flags: state.flags,
+        endingId: state.endingId
+      }));
+    } catch {}
+  }
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed.chapterIndex !== 'number') return null;
+      return parsed;
+    } catch { return null; }
+  }
+
+  function clearSave() {
+    try { localStorage.removeItem(SAVE_KEY); } catch {}
+  }
+
+  // --- DOM Elements ---
+  const hudTop = document.getElementById('hud-top');
+  const hudKicker = document.getElementById('hud-kicker');
+  const hudTitle = document.getElementById('hud-title');
+  const tapZone = document.getElementById('tap-advance-zone');
+  const stageBottom = document.getElementById('stage-bottom');
+  const subtitleCard = document.getElementById('subtitle-card');
+  const subtitleText = document.getElementById('subtitle-text');
+  const beatDots = document.getElementById('beat-dots');
+  const choicesList = document.getElementById('choices-list');
+  const outcomePanel = document.getElementById('outcome-panel');
+  const outcomeDeltas = document.getElementById('outcome-deltas');
+  const outcomeText = document.getElementById('outcome-text');
+  const titleScreen = document.getElementById('title-screen');
+  const endingScreen = document.getElementById('ending-screen');
+  const menuModal = document.getElementById('menu-modal');
+  const flashOverlay = document.getElementById('flash-overlay');
+  const fadeOverlay = document.getElementById('fade-overlay');
+  const btnContinueSave = document.getElementById('btn-continue-save');
+
+  function triggerFlash() {
+    flashOverlay.classList.add('active');
+    setTimeout(() => flashOverlay.classList.remove('active'), 180);
+  }
+
+  function triggerSceneFade(cb) {
+    fadeOverlay.classList.add('active');
+    setTimeout(() => {
+      cb();
+      setTimeout(() => fadeOverlay.classList.remove('active'), 80);
+    }, 260);
+  }
+
+  function renderStats(bumpedKeys = []) {
+    STORY_DATA.stats.forEach(stat => {
+      const el = document.querySelector(`.stat-val[data-stat="${stat}"]`);
+      if (!el) return;
+      el.textContent = state.stats[stat];
+      if (bumpedKeys.includes(stat)) {
+        el.classList.remove('bump');
+        void el.offsetWidth;
+        el.classList.add('bump');
+        setTimeout(() => el.classList.remove('bump'), 350);
+      }
+    });
+  }
+
+  function renderUI() {
+    const existingSave = loadSave();
+    btnContinueSave.classList.toggle('hidden', !existingSave || existingSave.screen === 'title');
+
+    titleScreen.classList.toggle('hidden', state.screen !== 'title');
+    endingScreen.classList.toggle('hidden', state.screen !== 'ending');
+    hudTop.classList.toggle('hidden', state.screen !== 'play');
+    stageBottom.classList.toggle('hidden', state.screen !== 'play');
+
+    if (state.screen === 'play') {
+      const ch = STORY_DATA.chapters[state.chapterIndex];
+      const rank = rankFor(state);
+      hudKicker.textContent = `Chapter ${state.chapterIndex + 1} of ${STORY_DATA.chapters.length} · ${rank}`;
+      hudTitle.textContent = ch.title;
+      renderStats();
+
+      if (state.showingOutcome && state.lastOutcome) {
+        tapZone.classList.add('hidden');
+        subtitleCard.classList.add('hidden');
+        choicesList.classList.add('hidden');
+        outcomePanel.classList.remove('hidden');
+
+        outcomeDeltas.innerHTML = '';
+        Object.entries(state.lastOutcome.delta || {}).forEach(([k, v]) => {
+          if (!v) return;
+          const pill = document.createElement('span');
+          pill.className = `delta-pill ${v > 0 ? 'pos' : 'neg'}`;
+          pill.textContent = `${v > 0 ? '+' : '−'}${Math.abs(v)} ${k}`;
+          outcomeDeltas.appendChild(pill);
+        });
+        outcomeText.textContent = state.lastOutcome.outcome;
+      } else if (state.beatIndex < ch.beats.length) {
+        tapZone.classList.remove('hidden');
+        subtitleCard.classList.remove('hidden');
+        choicesList.classList.add('hidden');
+        outcomePanel.classList.add('hidden');
+
+        subtitleText.textContent = ch.beats[state.beatIndex];
+        beatDots.innerHTML = '';
+        ch.beats.forEach((_, idx) => {
+          const dot = document.createElement('span');
+          dot.className = `beat-dot ${idx === state.beatIndex ? 'active' : ''}`;
+          beatDots.appendChild(dot);
+        });
+      } else {
+        // Show choices
+        tapZone.classList.add('hidden');
+        subtitleCard.classList.add('hidden');
+        outcomePanel.classList.add('hidden');
+        choicesList.classList.remove('hidden');
+        choicesList.innerHTML = '';
+
+        ch.choices.forEach((choice, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'choice-btn';
+          const req = choice.requires;
+          const met = !req || (state.stats[req.stat] || 0) >= req.min;
+          btn.disabled = !met;
+
+          const topLine = document.createElement('div');
+          if (req) {
+            const reqSpan = document.createElement('span');
+            reqSpan.className = 'choice-req';
+            reqSpan.textContent = `[${req.stat} ${req.min}]`;
+            topLine.appendChild(reqSpan);
+          }
+          topLine.appendChild(document.createTextNode(choice.label));
+          btn.appendChild(topLine);
+
+          if (choice.hint) {
+            const hint = document.createElement('span');
+            hint.className = 'choice-hint';
+            hint.textContent = met ? choice.hint : `Requires ${req.stat} ${req.min} (currently ${state.stats[req.stat] || 0})`;
+            btn.appendChild(hint);
+          }
+
+          btn.addEventListener('click', () => chooseOption(idx));
+          choicesList.appendChild(btn);
+        });
+      }
+    } else if (state.screen === 'ending') {
+      const endObj = STORY_DATA.endings.find(e => e.id === state.endingId) || STORY_DATA.endings[STORY_DATA.endings.length - 1];
+      document.getElementById('ending-rank-badge').textContent = rankFor(state);
+      document.getElementById('ending-title').textContent = endObj.title;
+      document.getElementById('ending-prose').textContent = endObj.text;
+
+      const tally = document.getElementById('ending-tally');
+      tally.innerHTML = '';
+      STORY_DATA.stats.forEach(stat => {
+        const cell = document.createElement('div');
+        cell.className = 'stat-cell';
+        cell.innerHTML = `<span class="stat-lbl">${stat === 'Discipline' ? 'Disc' : stat === 'Command' ? 'Cmd' : stat}</span><span class="stat-val">${state.stats[stat]}</span>`;
+        tally.appendChild(cell);
+      });
+    }
+  }
+
+  function advanceBeat() {
+    if (state.screen !== 'play' || state.showingOutcome) return;
+    const ch = STORY_DATA.chapters[state.chapterIndex];
+    if (state.beatIndex < ch.beats.length) {
+      state.beatIndex++;
+      playCue('advance');
+      saveState();
+      renderUI();
+    }
+  }
+
+  function chooseOption(idx) {
+    if (state.screen !== 'play' || state.showingOutcome) return;
+    const ch = STORY_DATA.chapters[state.chapterIndex];
+    if (state.beatIndex < ch.beats.length) return;
+    const choice = ch.choices[idx];
+    if (!choice) return;
+    if (choice.requires && (state.stats[choice.requires.stat] || 0) < choice.requires.min) return;
+
+    const bumped = [];
+    Object.entries(choice.delta || {}).forEach(([k, v]) => {
+      state.stats[k] = Math.max(0, (state.stats[k] || 0) + v);
+      if (v !== 0) bumped.push(k);
+    });
+    (choice.flags || []).forEach(f => { state.flags[f] = true; });
+
+    state.showingOutcome = true;
+    state.lastOutcome = {
+      outcome: choice.outcome,
+      delta: choice.delta || {}
+    };
+
+    if (ch.scene && ch.scene.combat) {
+      triggerFlash();
+      playCue('drum');
+    } else {
+      playCue('choice');
+    }
+
+    saveState();
+    renderUI();
+    renderStats(bumped);
+  }
+
+  function continueAfterOutcome() {
+    if (!state.showingOutcome) return;
+    state.showingOutcome = false;
+    state.lastOutcome = null;
+
+    if (state.chapterIndex + 1 < STORY_DATA.chapters.length) {
+      triggerSceneFade(() => {
+        state.chapterIndex++;
+        state.beatIndex = 0;
+        saveState();
+        renderUI();
+      });
+    } else {
+      triggerSceneFade(() => {
+        state.screen = 'ending';
+        state.endingId = evaluateEnding(state);
+        saveState();
+        renderUI();
+      });
+    }
+  }
+
+  function startNewGame() {
+    clearSave();
+    state = {
+      screen: 'play',
+      chapterIndex: 0,
+      beatIndex: 0,
+      showingOutcome: false,
+      lastOutcome: null,
+      stats: { ...STORY_DATA.initial },
+      flags: {},
+      endingId: null
+    };
+    menuModal.classList.add('hidden');
+    saveState();
+    renderUI();
+  }
+
+  function resumeSavedGame() {
+    const saved = loadSave();
+    if (!saved) return startNewGame();
+    state = {
+      screen: saved.screen === 'ending' ? 'ending' : 'play',
+      chapterIndex: Math.min(STORY_DATA.chapters.length - 1, Math.max(0, saved.chapterIndex || 0)),
+      beatIndex: saved.beatIndex || 0,
+      showingOutcome: !!saved.showingOutcome,
+      lastOutcome: saved.lastOutcome || null,
+      stats: { ...STORY_DATA.initial, ...(saved.stats || {}) },
+      flags: { ...(saved.flags || {}) },
+      endingId: saved.endingId || null
+    };
+    renderUI();
+  }
+
+  // --- Wire UI Events ---
+  document.getElementById('btn-begin').addEventListener('click', startNewGame);
+  btnContinueSave.addEventListener('click', resumeSavedGame);
+  document.getElementById('btn-continue-outcome').addEventListener('click', continueAfterOutcome);
+  document.getElementById('btn-play-again').addEventListener('click', startNewGame);
+  document.getElementById('btn-restart').addEventListener('click', startNewGame);
+  document.getElementById('btn-menu').addEventListener('click', () => menuModal.classList.remove('hidden'));
+  document.getElementById('btn-resume').addEventListener('click', () => menuModal.classList.add('hidden'));
+  document.getElementById('btn-mute').addEventListener('click', toggleMute);
+  document.getElementById('btn-title-mute').addEventListener('click', toggleMute);
+  document.getElementById('btn-ending-mute').addEventListener('click', toggleMute);
+
+  tapZone.addEventListener('click', advanceBeat);
+  tapZone.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); advanceBeat(); }
+  });
+
+  // --- Read-only QA Test Hook ---
+  window.__STORY__ = {
+    getState: () => JSON.parse(JSON.stringify({
+      screen: state.screen,
+      chapterIndex: state.chapterIndex,
+      beatIndex: state.beatIndex,
+      showingOutcome: state.showingOutcome,
+      stats: state.stats,
+      flags: state.flags,
+      rank: rankFor(state),
+      endingId: state.endingId,
+      totalChapters: STORY_DATA.chapters.length
+    })),
+    choose: (idx) => chooseOption(idx),
+    getEndings: () => STORY_DATA.endings.map(e => ({ id: e.id, title: e.title }))
+  };
+
+  // =========================================================================
+  // 3D-STYLE VOLUMETRIC ANIMATED FILM RENDERER (Canvas 2D)
+  // =========================================================================
+  const canvas = document.getElementById('stage-canvas');
+  const ctx = canvas.getContext('2d');
+  let cw = 390, ch = 844, dpr = 1;
+  let parallaxX = 0, parallaxY = 0, targetPX = 0, targetPY = 0;
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cw = rect.width || 390;
+    ch = rect.height || 844;
+    canvas.width = Math.round(cw * dpr);
+    canvas.height = Math.round(ch * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // Parallax from pointer & device orientation
+  window.addEventListener('pointermove', e => {
+    targetPX = ((e.clientX / window.innerWidth) - 0.5) * 18;
+    targetPY = ((e.clientY / window.innerHeight) - 0.5) * 10;
+  }, { passive: true });
+  window.addEventListener('deviceorientation', e => {
+    if (e.gamma !== null && e.beta !== null) {
+      targetPX = Math.max(-18, Math.min(18, e.gamma * 0.45));
+      targetPY = Math.max(-10, Math.min(10, (e.beta - 45) * 0.25));
+    }
+  }, { passive: true });
+
+  // Atmospheric particles
+  const particles = Array.from({ length: 75 }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    r: 0.8 + Math.random() * 2.2,
+    vy: 0.15 + Math.random() * 0.45,
+    vx: -0.06 + Math.random() * 0.12,
+    alpha: 0.25 + Math.random() * 0.65,
+    phase: Math.random() * Math.PI * 2
+  }));
+
+  function getActiveScene() {
+    if (state.screen === 'title') {
+      return { env: 'final_standard', chars: ['protagonist'], weather: 'snow', eagle: true, torch: true, combat: false };
+    }
+    if (state.screen === 'ending') {
+      return { env: 'final_standard', chars: ['protagonist', 'aper'], weather: 'embers', eagle: true, torch: true, combat: false };
+    }
+    return STORY_DATA.chapters[state.chapterIndex].scene;
+  }
+
+  function drawEnvironment(env, t, px, py) {
+    const isWarm = ['tribune_tent', 'palatine_envoy', 'generals_tent', 'salt_marsh_fire', 'drubeta_siege', 'field_of_eagles'].includes(env);
+    const isMist = ['river_mist', 'ford_ambush', 'frozen_ister'].includes(env);
+
+    // Sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, ch * 0.72);
+    if (isWarm) {
+      sky.addColorStop(0, '#0d0908');
+      sky.addColorStop(0.45, '#251410');
+      sky.addColorStop(1, '#4c2315');
+    } else if (isMist) {
+      sky.addColorStop(0, '#091016');
+      sky.addColorStop(0.5, '#192630');
+      sky.addColorStop(1, '#31444f');
+    } else {
+      sky.addColorStop(0, '#080b10');
+      sky.addColorStop(0.5, '#171d26');
+      sky.addColorStop(1, '#2b323c');
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, cw, ch);
+
+    // Distant moon / diffused sun glow
+    const moonX = cw * 0.72 + px * 0.25;
+    const moonY = ch * 0.18 + py * 0.25;
+    const moonGlow = ctx.createRadialGradient(moonX, moonY, 6, moonX, moonY, cw * 0.42);
+    moonGlow.addColorStop(0, isWarm ? 'rgba(255,175,90,0.28)' : 'rgba(195,215,235,0.24)');
+    moonGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = moonGlow;
+    ctx.fillRect(0, 0, cw, ch * 0.65);
+
+    // Distant mountain ridge (Dacian / Ister horizon)
+    ctx.save();
+    ctx.translate(px * 0.35, py * 0.35);
+    ctx.fillStyle = isWarm ? '#160d0b' : '#10161d';
+    ctx.beginPath();
+    ctx.moveTo(-30, ch * 0.56);
+    ctx.lineTo(cw * 0.18, ch * 0.38);
+    ctx.lineTo(cw * 0.38, ch * 0.46);
+    ctx.lineTo(cw * 0.62, ch * 0.35);
+    ctx.lineTo(cw * 0.85, ch * 0.44);
+    ctx.lineTo(cw + 30, ch * 0.39);
+    ctx.lineTo(cw + 30, ch * 0.7);
+    ctx.lineTo(-30, ch * 0.7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Midground architectural/landscape silhouettes
+    ctx.save();
+    ctx.translate(px * 0.6, py * 0.5);
+    if (env === 'palatine_envoy' || env === 'tribune_tent' || env === 'generals_tent') {
+      // Roman columns / tent beams
+      ctx.fillStyle = '#1b130e';
+      for (let i = 0; i < 4; i++) {
+        const colX = cw * (0.1 + i * 0.27);
+        ctx.fillRect(colX - 10, ch * 0.14, 20, ch * 0.65);
+        const colGrad = ctx.createLinearGradient(colX - 10, 0, colX + 10, 0);
+        colGrad.addColorStop(0, 'rgba(201,154,59,0.18)');
+        colGrad.addColorStop(0.5, 'rgba(0,0,0,0)');
+        colGrad.addColorStop(1, 'rgba(0,0,0,0.4)');
+        ctx.fillStyle = colGrad;
+        ctx.fillRect(colX - 10, ch * 0.14, 20, ch * 0.65);
+        ctx.fillStyle = '#1b130e';
+      }
+    } else {
+      // Fort palisade / timber battlements
+      ctx.fillStyle = '#12100e';
+      const wallY = ch * 0.52;
+      ctx.fillRect(-30, wallY, cw + 60, ch * 0.3);
+      for (let x = -20; x < cw + 30; x += 18) {
+        ctx.beginPath();
+        ctx.moveTo(x, wallY);
+        ctx.lineTo(x + 7, wallY - 22 - (x % 3) * 4);
+        ctx.lineTo(x + 14, wallY);
+        ctx.fill();
+      }
+    }
+
+    // Ister river reflection band
+    if (isMist || env === 'parade_rain') {
+      const riverGrad = ctx.createLinearGradient(0, ch * 0.55, 0, ch * 0.72);
+      riverGrad.addColorStop(0, 'rgba(42, 60, 72, 0.7)');
+      riverGrad.addColorStop(1, 'rgba(12, 16, 20, 0.95)');
+      ctx.fillStyle = riverGrad;
+      ctx.fillRect(-30, ch * 0.55, cw + 60, ch * 0.2);
+
+      // Rippling water highlights
+      ctx.strokeStyle = 'rgba(190, 215, 230, 0.14)';
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 8; i++) {
+        const ry = ch * (0.57 + i * 0.016);
+        const rx = cw * (0.2 + ((i * 37) % 50) / 100) + Math.sin(t * 1.4 + i) * 12;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx + 45, ry);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Foreground ground plane
+    const groundGrad = ctx.createLinearGradient(0, ch * 0.68, 0, ch);
+    groundGrad.addColorStop(0, '#181411');
+    groundGrad.addColorStop(1, '#080706');
+    ctx.fillStyle = groundGrad;
+    ctx.fillRect(0, ch * 0.68, cw, ch * 0.32);
+
+    // Drifting mist banks
+    ctx.save();
+    for (let m = 0; m < 3; m++) {
+      const mx = ((t * (12 + m * 6) + m * 140) % (cw + 220)) - 110;
+      const my = ch * (0.52 + m * 0.07);
+      const mist = ctx.createRadialGradient(mx, my, 10, mx, my, 130);
+      mist.addColorStop(0, isWarm ? 'rgba(220,140,80,0.08)' : 'rgba(180,205,220,0.11)');
+      mist.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = mist;
+      ctx.fillRect(0, ch * 0.35, cw, ch * 0.45);
+    }
+    ctx.restore();
+  }
+
+  // 3D-Style Volumetric Golden Eagle Standard (Aquila)
+  function drawGoldenEagle(x, y, scale, t, sway) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.rotate(sway * 0.025);
+
+    // Shaft
+    const shaftGrad = ctx.createLinearGradient(-4, 0, 4, 0);
+    shaftGrad.addColorStop(0, '#4e3718');
+    shaftGrad.addColorStop(0.5, '#c99a3b');
+    shaftGrad.addColorStop(1, '#3b2810');
+    ctx.fillStyle = shaftGrad;
+    ctx.fillRect(-3.5, 0, 7, 290);
+
+    // Crimson Vexillum Banner
+    const wave = Math.sin(t * 2.4) * 5;
+    const bannerGrad = ctx.createLinearGradient(-34, 48, 34, 150);
+    bannerGrad.addColorStop(0, '#9e231c');
+    bannerGrad.addColorStop(0.5, '#6b1410');
+    bannerGrad.addColorStop(1, '#3b0907');
+    ctx.fillStyle = bannerGrad;
+    ctx.beginPath();
+    ctx.moveTo(-34, 48);
+    ctx.lineTo(34, 48);
+    ctx.quadraticCurveTo(36 + wave, 95, 32 + wave * 1.2, 138);
+    ctx.lineTo(0 + wave, 122);
+    ctx.lineTo(-32 + wave * 1.2, 138);
+    ctx.quadraticCurveTo(-36 + wave, 95, -34, 48);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#d9ac4b';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Banner crossbeam
+    ctx.fillStyle = '#d9ac4b';
+    ctx.fillRect(-38, 44, 76, 5);
+
+    // Phalerae discs on shaft
+    [160, 195].forEach(py => {
+      const disc = ctx.createRadialGradient(-2, py - 2, 1, 0, py, 11);
+      disc.addColorStop(0, '#fff2c2');
+      disc.addColorStop(0.4, '#d4a33d');
+      disc.addColorStop(1, '#5e4012');
+      ctx.fillStyle = disc;
+      ctx.beginPath();
+      ctx.arc(0, py, 11, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Sculpted 3D Golden Eagle Wings & Body
+    const goldBody = ctx.createRadialGradient(-5, -18, 4, 0, -10, 48);
+    goldBody.addColorStop(0, '#fff5cc');
+    goldBody.addColorStop(0.35, '#e2b34c');
+    goldBody.addColorStop(0.75, '#9d701f');
+    goldBody.addColorStop(1, '#4a3008');
+
+    ctx.fillStyle = goldBody;
+    // Left Wing
+    ctx.beginPath();
+    ctx.moveTo(-4, -10);
+    ctx.quadraticCurveTo(-36, -54, -64, -38);
+    ctx.quadraticCurveTo(-52, -16, -42, -2);
+    ctx.quadraticCurveTo(-24, 4, -4, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Right Wing
+    ctx.beginPath();
+    ctx.moveTo(4, -10);
+    ctx.quadraticCurveTo(36, -54, 64, -38);
+    ctx.quadraticCurveTo(52, -16, 42, -2);
+    ctx.quadraticCurveTo(24, 4, 4, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Eagle Torso & Head
+    ctx.beginPath();
+    ctx.ellipse(0, -12, 11, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(2, -32, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Hooked beak
+    ctx.beginPath();
+    ctx.moveTo(9, -34);
+    ctx.lineTo(17, -30);
+    ctx.lineTo(9, -27);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle specular halo
+    const halo = ctx.createRadialGradient(0, -16, 6, 0, -16, 75);
+    halo.addColorStop(0, 'rgba(255, 224, 140, 0.22)');
+    halo.addColorStop(1, 'rgba(255, 224, 140, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, -16, 75, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // 3D-Style Volumetric Character Renderer
+  function drawCharacter(role, x, y, scale, facing, t, torchGlow, rankLevel) {
+    ctx.save();
+    const breathe = Math.sin(t * 1.8 + (facing > 0 ? 0 : 1.5)) * 2.2;
+    ctx.translate(x, y + breathe);
+    ctx.scale(scale * facing, scale);
+
+    // Palette per character archetype
+    const styles = {
+      protagonist: {
+        cloak: rankLevel >= 3 ? '#8f1f18' : '#5b1e19',
+        armor: rankLevel >= 2 ? 'plate' : 'mail',
+        crest: rankLevel >= 3,
+        crestColor: '#b8251d',
+        skin: '#c99776',
+        beard: rankLevel >= 2 ? '#2c1f18' : null
+      },
+      decimus: {
+        cloak: '#4e261d',
+        armor: 'mail',
+        crest: false,
+        skin: '#b88363',
+        beard: '#3a2a20'
+      },
+      gallus: {
+        cloak: '#dfd6c5',
+        armor: 'musculata',
+        crest: true,
+        crestColor: '#f0e6d2',
+        skin: '#cfa184',
+        beard: null
+      },
+      tremellius: {
+        cloak: '#4a3d2e',
+        armor: 'fur',
+        crest: false,
+        skin: '#bf8b6d',
+        beard: '#4b3b2c'
+      },
+      aper: {
+        cloak: '#7b1715',
+        armor: 'musculata',
+        crest: true,
+        crestColor: '#d4a33d',
+        skin: '#be8b6e',
+        beard: '#8e8a84'
+      },
+      oppius: {
+        cloak: '#4e1f3a',
+        armor: 'toga',
+        crest: false,
+        skin: '#d4a78b',
+        beard: null
+      },
+      mutineer: {
+        cloak: '#3c3128',
+        armor: 'mail',
+        crest: false,
+        skin: '#b47d5e',
+        beard: '#251a14'
+      },
+      warleader: {
+        cloak: '#332b24',
+        armor: 'fur',
+        crest: false,
+        skin: '#bd8a6e',
+        beard: '#3b2416',
+        barbarian: true
+      }
+    };
+    const st = styles[role] || styles.protagonist;
+
+    // Cloak behind shoulders
+    const cloakGrad = ctx.createLinearGradient(-55, -80, 55, 160);
+    cloakGrad.addColorStop(0, st.cloak);
+    cloakGrad.addColorStop(1, '#120d0a');
+    ctx.fillStyle = cloakGrad;
+    ctx.beginPath();
+    ctx.moveTo(-48, -68);
+    ctx.quadraticCurveTo(-72, 40, -68, 175);
+    ctx.lineTo(68, 175);
+    ctx.quadraticCurveTo(72, 40, 48, -68);
+    ctx.closePath();
+    ctx.fill();
+
+    // Torso / Armor (Volumetric 3D-shaded cylinder)
+    const torsoGrad = ctx.createLinearGradient(-46, -65, 48, 80);
+    if (st.armor === 'musculata') {
+      torsoGrad.addColorStop(0, '#e3ba60');
+      torsoGrad.addColorStop(0.45, '#8f6722');
+      torsoGrad.addColorStop(1, '#2f1e08');
+    } else if (st.armor === 'plate') {
+      torsoGrad.addColorStop(0, '#b9c0c7');
+      torsoGrad.addColorStop(0.45, '#59626b');
+      torsoGrad.addColorStop(1, '#1e2226');
+    } else if (st.armor === 'toga') {
+      torsoGrad.addColorStop(0, '#e5dccb');
+      torsoGrad.addColorStop(0.5, '#9d8e7a');
+      torsoGrad.addColorStop(1, '#3b3228');
+    } else {
+      torsoGrad.addColorStop(0, '#787e85');
+      torsoGrad.addColorStop(0.5, '#3b4046');
+      torsoGrad.addColorStop(1, '#17191c');
+    }
+
+    ctx.fillStyle = torsoGrad;
+    ctx.beginPath();
+    ctx.moveTo(-46, -66);
+    ctx.quadraticCurveTo(0, -78, 46, -66);
+    ctx.lineTo(38, 95);
+    ctx.lineTo(-38, 95);
+    ctx.closePath();
+    ctx.fill();
+
+    // Armor plate bands or wolf-fur mantle
+    if (st.armor === 'plate') {
+      ctx.strokeStyle = 'rgba(20, 24, 28, 0.7)';
+      ctx.lineWidth = 2.2;
+      for (let py = -35; py <= 55; py += 22) {
+        ctx.beginPath();
+        ctx.moveTo(-40, py);
+        ctx.quadraticCurveTo(0, py + 8, 40, py);
+        ctx.stroke();
+      }
+    } else if (st.armor === 'fur') {
+      ctx.fillStyle = '#3a2d22';
+      ctx.beginPath();
+      ctx.moveTo(-54, -70);
+      ctx.quadraticCurveTo(0, -42, 54, -70);
+      ctx.lineTo(48, -28);
+      ctx.quadraticCurveTo(0, -10, -48, -28);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Warm Torch Rim-Light on Armor
+    if (torchGlow > 0) {
+      const rim = ctx.createLinearGradient(15, -60, 50, 40);
+      rim.addColorStop(0, 'rgba(255, 145, 55, 0)');
+      rim.addColorStop(1, `rgba(255, 145, 55, ${0.28 * torchGlow})`);
+      ctx.fillStyle = rim;
+      ctx.beginPath();
+      ctx.moveTo(0, -70);
+      ctx.lineTo(46, -66);
+      ctx.lineTo(38, 95);
+      ctx.lineTo(0, 95);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Neck
+    const neckGrad = ctx.createLinearGradient(-12, -95, 14, -65);
+    neckGrad.addColorStop(0, st.skin);
+    neckGrad.addColorStop(1, '#5a3a28');
+    ctx.fillStyle = neckGrad;
+    ctx.fillRect(-12, -96, 24, 32);
+
+    // Volumetric Head & Facial Planes
+    const headGrad = ctx.createRadialGradient(-8, -124, 4, 0, -118, 34);
+    headGrad.addColorStop(0, st.skin);
+    headGrad.addColorStop(0.65, '#8f5f45');
+    headGrad.addColorStop(1, '#3b2217');
+    ctx.fillStyle = headGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, -118, 22, 27, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Beard / Stubble
+    if (st.beard) {
+      ctx.fillStyle = st.beard;
+      ctx.beginPath();
+      ctx.moveTo(-19, -112);
+      ctx.quadraticCurveTo(0, -82, 19, -112);
+      ctx.quadraticCurveTo(14, -96, 0, -94);
+      ctx.quadraticCurveTo(-14, -96, -19, -112);
+      ctx.fill();
+    }
+
+    // Brow shadow & eyes catching light
+    ctx.fillStyle = 'rgba(20, 12, 8, 0.55)';
+    ctx.fillRect(-15, -126, 30, 5);
+    ctx.fillStyle = '#f5e8d0';
+    ctx.fillRect(-11, -122, 5, 2.5);
+    ctx.fillRect(6, -122, 5, 2.5);
+    ctx.fillStyle = '#1c130e';
+    ctx.fillRect(-9, -122, 2.5, 2.5);
+    ctx.fillRect(8, -122, 2.5, 2.5);
+
+    // Nose bridge highlight
+    ctx.fillStyle = 'rgba(255, 220, 190, 0.35)';
+    ctx.fillRect(-1.5, -122, 3, 12);
+
+    // Helmet (Galea) for Roman soldiers
+    if (!st.barbarian && st.armor !== 'toga') {
+      if (st.crest) {
+        ctx.fillStyle = st.crestColor;
+        ctx.beginPath();
+        ctx.ellipse(0, -156, 18, 13, 0, Math.PI, 0);
+        ctx.fill();
+      }
+      const helmGrad = ctx.createRadialGradient(-8, -142, 4, 0, -135, 32);
+      helmGrad.addColorStop(0, st.armor === 'musculata' ? '#f2cb6e' : '#cfd6dc');
+      helmGrad.addColorStop(0.6, st.armor === 'musculata' ? '#8c6620' : '#586068');
+      helmGrad.addColorStop(1, '#1b1e22');
+      ctx.fillStyle = helmGrad;
+      ctx.beginPath();
+      ctx.arc(0, -130, 24, Math.PI, 0);
+      ctx.lineTo(25, -124);
+      ctx.lineTo(-25, -124);
+      ctx.closePath();
+      ctx.fill();
+
+      // Cheek guards
+      ctx.beginPath();
+      ctx.moveTo(-22, -124);
+      ctx.lineTo(-14, -98);
+      ctx.lineTo(-24, -104);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(22, -124);
+      ctx.lineTo(14, -98);
+      ctx.lineTo(24, -104);
+      ctx.closePath();
+      ctx.fill();
+    } else if (st.barbarian) {
+      // Wild windswept hair
+      ctx.fillStyle = '#2d1c12';
+      ctx.beginPath();
+      ctx.arc(0, -132, 24, Math.PI * 0.9, Math.PI * 0.1);
+      ctx.fill();
+    }
+
+    // Scutum Shield on front arm for protagonist/soldiers
+    if (role === 'protagonist' || role === 'decimus' || role === 'mutineer') {
+      const shGrad = ctx.createLinearGradient(-48, -10, -8, 120);
+      shGrad.addColorStop(0, '#8e2019');
+      shGrad.addColorStop(0.6, '#57110d');
+      shGrad.addColorStop(1, '#260605');
+      ctx.fillStyle = shGrad;
+      ctx.beginPath();
+      ctx.roundRect(-54, -10, 46, 118, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#c99a3b';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Bronze Shield Boss (Umbo)
+      const umbo = ctx.createRadialGradient(-32, 46, 2, -31, 48, 11);
+      umbo.addColorStop(0, '#fff0b8');
+      umbo.addColorStop(0.5, '#c99a3b');
+      umbo.addColorStop(1, '#523810');
+      ctx.fillStyle = umbo;
+      ctx.beginPath();
+      ctx.arc(-31, 48, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function drawParticles(weather, t) {
+    particles.forEach(p => {
+      const speedMult = weather === 'rain' ? 3.2 : weather === 'embers' ? -0.7 : 0.7;
+      const y = ((p.y + t * p.vy * speedMult) % 1 + 1) % 1;
+      const x = ((p.x + t * p.vx + Math.sin(t + p.phase) * 0.02) % 1 + 1) % 1;
+      const px = x * cw;
+      const py = y * ch;
+
+      if (weather === 'rain') {
+        ctx.strokeStyle = `rgba(195, 215, 230, ${p.alpha * 0.45})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px - 3, py + 14);
+        ctx.stroke();
+      } else if (weather === 'embers') {
+        ctx.fillStyle = `rgba(255, 165, 70, ${p.alpha * 0.85})`;
+        ctx.beginPath();
+        ctx.arc(px, py, p.r * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = `rgba(235, 242, 250, ${p.alpha * 0.65})`;
+        ctx.beginPath();
+        ctx.arc(px, py, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+  }
+
+  function renderLoop(now) {
+    const t = now * 0.001;
+    parallaxX += (targetPX - parallaxX) * 0.06;
+    parallaxY += (targetPY - parallaxY) * 0.06;
+
+    const scene = getActiveScene();
+    const torchFlicker = scene.torch ? (0.78 + Math.sin(t * 7.3) * 0.12 + Math.cos(t * 11.7) * 0.1) : 0;
+
+    ctx.clearRect(0, 0, cw, ch);
+
+    // Subtle slow cinematic push-in
+    const zoom = 1 + Math.sin(t * 0.25) * 0.015;
+    ctx.save();
+    ctx.translate(cw * 0.5, ch * 0.5);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-cw * 0.5, -ch * 0.5);
+
+    drawEnvironment(scene.env, t, parallaxX, parallaxY);
+
+    // Warm torch/brazier glow behind characters
+    if (scene.torch) {
+      const gx = cw * 0.8 + parallaxX * 0.5;
+      const gy = ch * 0.54;
+      const glow = ctx.createRadialGradient(gx, gy, 8, gx, gy, cw * 0.55);
+      glow.addColorStop(0, `rgba(255, 130, 40, ${0.28 * torchFlicker})`);
+      glow.addColorStop(1, 'rgba(255, 100, 20, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+
+    // Golden Eagle Standard
+    if (scene.eagle) {
+      const eagleX = state.screen === 'title' ? cw * 0.5 + parallaxX * 0.8 : cw * 0.5 + parallaxX * 0.7;
+      const eagleY = state.screen === 'title' ? ch * 0.29 + parallaxY * 0.5 : ch * 0.26 + parallaxY * 0.5;
+      drawGoldenEagle(eagleX, eagleY, state.screen === 'title' ? 1.05 : 0.78, t, Math.sin(t * 1.1));
+    }
+
+    // Characters
+    const rankLevel = state.chapterIndex >= 14 ? 4 : state.chapterIndex >= 10 ? 3 : state.chapterIndex >= 6 ? 2 : 1;
+    const chars = scene.chars || ['protagonist'];
+    if (chars.length === 1) {
+      drawCharacter(chars[0], cw * 0.34 + parallaxX, ch * 0.59 + parallaxY * 0.6, 1.08, 1, t, torchFlicker, rankLevel);
+    } else {
+      drawCharacter(chars[0], cw * 0.29 + parallaxX, ch * 0.58 + parallaxY * 0.6, 1.04, 1, t, torchFlicker, rankLevel);
+      drawCharacter(chars[1], cw * 0.73 + parallaxX * 0.9, ch * 0.58 + parallaxY * 0.6, 1.02, -1, t, torchFlicker, rankLevel);
+    }
+
+    drawParticles(scene.weather, t);
+    ctx.restore();
+
+    requestAnimationFrame(renderLoop);
+  }
+
+  // Boot
+  updateMuteButtons();
+  renderUI();
+  requestAnimationFrame(renderLoop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "theme": {
+    "primary": "#c99a3b",
+    "accent": "#8f221b",
+    "surface": "#0e0c0a",
+    "text": "#f3ead8"
+  },
+  "meta": {
+    "title": "The Golden Eagle — Animated Interactive Story",
+    "description": "Rise from shivering recruit to Primus Pilus on the frozen Ister frontier. Eighteen chapters of river ambushes, mutinies, sieges, and Palatine intrigue; carry the Eagle of Legio XIII Vindex."
+  },
+  "hero": {
+    "headline": "The Golden Eagle",
+    "subheadline": "Legio XIII Vindex · 18 Chapters on the Frozen Ister Frontier",
+    "cta_label": "Begin",
+    "cta_href": "#stage",
+    "image": "canvas:golden-eagle-standard"
+  },
+  "sections": [
+    {
+      "id": "chapters",
+      "type": "interactive-chapters",
+      "heading": "Eighteen Chapters of the Ister Frontier",
+      "items": [
+        { "id": "ch-1", "name": "The Oath of Bronze", "price": "Chapter 1", "description": "Swear the sacramentum in freezing mud before Tribune Gallus.", "image": "scene:parade_rain" },
+        { "id": "ch-4", "name": "Iron at the Ford", "price": "Chapter 4", "description": "Hold the Ister crossing against a dawn river ambush.", "image": "scene:ford_ambush" },
+        { "id": "ch-10", "name": "The Mutiny of the Ninth Cohort", "price": "Chapter 10", "description": "Face starving legionaries beneath the winter Eagle.", "image": "scene:mutiny_snow" },
+        { "id": "ch-12", "name": "The Siege of Drubeta", "price": "Chapter 12", "description": "Breach stone walls under flaming pitch and winter sleet.", "image": "scene:drubeta_siege" },
+        { "id": "ch-13", "name": "The Envoy from Rome", "price": "Chapter 13", "description": "Navigate Palatine intrigue with Envoy Oppius.", "image": "scene:palatine_envoy" },
+        { "id": "ch-18", "name": "The Final Standard", "price": "Chapter 18", "description": "Stand before Legio XIII Vindex as the Eagle decides your fate.", "image": "scene:final_standard" }
+      ]
+    }
+  ],
+  "footer": {
+    "note": "The Golden Eagle · Legio XIII Vindex · Interactive Animated Film"
+  }
+}
